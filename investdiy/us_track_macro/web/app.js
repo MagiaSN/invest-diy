@@ -29,12 +29,21 @@
     'unemployment', 'payrolls_k', 'payrolls_change_k', 'fed_funds'];
   const numericFields = [...new Set([...sources.map((s) => s[1]), ...columns.slice(1),
     'unemployment_change_pp', 'fed_funds_change_pp'])];
-  let rows = [], failed = false;
+  const nowcastFields = ['cpi_yoy', 'cpi_mom', 'cpi_core_yoy', 'cpi_core_mom',
+    'pce_yoy', 'pce_mom', 'pce_core_yoy', 'pce_core_mom'];
+  const nowcastUrl = 'https://www.clevelandfed.org/indicators-and-data/inflation-nowcasting';
+  let rows = [], nowcastRows = [], failed = false;
   const activeFields = (c) => c.variant && c.variant !== 'all' ? c.variants[c.variant].fields : c.fields;
   const variantLabel = (c) => t(`variant.${c.variant}`);
   const chartLabel = (c) => [t(c.id), c.variant && variantLabel(c), t(`mode.${c.mode}`)].filter(Boolean).join(' · ');
   const beaWorkbook = 'https://apps.bea.gov/national/Release/XLS/Underlying/Section2All_xls.xlsx';
   const latest = (field) => rows.findLast((r) => Number.isFinite(r[field]));
+  const monthDiff = (a, b) => (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth());
+  const forecastFor = (c, field) => {
+    if (!nowcastRows.length || !nowcastFields.includes(field)) return [];
+    const lastObs = latest(activeFields(c).index || field);
+    return nowcastRows.filter((r) => Number.isFinite(r[field]) && (!lastObs || r.month > lastObs.month));
+  };
   const number = (v, digits = 2, signed = false) => Number.isFinite(v)
     ? d3.format(`${signed ? '+' : ''},.${digits}f`)(v) : '—';
   const unit = (mode) => ['yoy', 'mom', 'rate'].includes(mode) ? 'percent' : mode;
@@ -91,9 +100,10 @@
     c.rangeHost = node('div'); c.rangeHost.id = `${c.id}-range`;
     const meta = node('div', 'chart-meta'); c.unit = node('span'); c.coverage = node('span');
     meta.append(c.unit, c.coverage);
+    c.legend = node('div', 'legend chart-legend'); c.legend.hidden = true;
     c.box = node('div', 'chart loading'); c.box.id = `${c.id}-chart`;
     c.note = node('p', 'note');
-    card.append(head, c.note, c.rangeHost, meta, c.box);
+    card.append(head, c.note, c.rangeHost, meta, c.legend, c.box);
     c.card = card; $('charts').append(card);
   });
   kit.sectionNav($('secnav'));
@@ -117,7 +127,10 @@
     });
     $('stale').hidden = stale.length === 0;
     $('stale').textContent = t('state.stale', { names: stale.join(' · ') });
-    $('asof').textContent = t('state.fetched', { d: rows[0].fetched_at.replace('T', ' ').replace('+00:00', '') });
+    const fetched = rows[0].fetched_at.replace('T', ' ').replace('+00:00', '');
+    $('asof').textContent = nowcastRows.length && nowcastRows.at(-1).as_of
+      ? t('state.fetchedWithNowcast', { d: fetched, n: nowcastRows.at(-1).as_of })
+      : t('state.fetched', { d: fetched });
   }
 
   function drawChart(c) {
@@ -129,14 +142,34 @@
     const field = activeFields(c)[c.mode], [start, end] = c.range.get();
     const visible = rows.filter((r) => r.d >= start && r.d <= end);
     const valid = visible.filter((r) => Number.isFinite(r[field]));
+    const visibleForecast = forecastFor(c, field).filter((r) => r.d >= start && r.d <= end);
     const tip = kit.tip(c.card); tip.hide();
     kit.ready(c.box);
     c.unit.textContent = t(`unit.${unit(c.mode)}`);
-    c.coverage.textContent = valid.length ? t('period.range', { a: valid[0].month, b: valid.at(-1).month }) : '';
-    if (!valid.length) { c.box.append(node('p', 'error', t('state.empty'))); return; }
+    c.coverage.textContent = valid.length && visibleForecast.length
+      ? t('period.rangeNowcast', { a: valid[0].month, b: valid.at(-1).month, f: visibleForecast.at(-1).month })
+      : valid.length ? t('period.range', { a: valid[0].month, b: valid.at(-1).month })
+        : visibleForecast.length ? t('period.nowcastOnly', { a: visibleForecast[0].month, b: visibleForecast.at(-1).month }) : '';
+    if (visibleForecast.length) {
+      const actualItem = node('span');
+      const solid = node('i', 'line'); solid.style.background = `var(${c.color})`;
+      actualItem.append(solid, t('legend.actual'));
+      const forecastItem = node('span');
+      const dashed = node('i', 'dashed'); dashed.style.color = `var(${c.color})`;
+      const link = node('a', '', t('legend.nowcastLink'));
+      link.href = nowcastUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      const valuesText = visibleForecast.map((r) => `${r.month} ${format(r[field], c.mode)}`).join(' · ');
+      forecastItem.append(dashed, link, t('legend.nowcast', { d: visibleForecast.at(-1).updated, values: valuesText }));
+      c.legend.replaceChildren(actualItem, forecastItem);
+      c.legend.hidden = false;
+    } else {
+      c.legend.hidden = true;
+      c.legend.replaceChildren();
+    }
+    if (!valid.length && !visibleForecast.length) { c.box.append(node('p', 'error', t('state.empty'))); return; }
     const W = Math.max(260, c.box.clientWidth), H = 260, m = { l: 58, r: 14, t: 12, b: 30 };
     const x = d3.scaleUtc([d3.utcDay.offset(start, -15), d3.utcDay.offset(end, 15)], [m.l, W - m.r]);
-    const values = valid.map((r) => scaleValue(r[field], c.mode));
+    const values = [...valid, ...visibleForecast].map((r) => scaleValue(r[field], c.mode));
     let [lo, hi] = d3.extent(values);
     if (c.mode !== 'index' && c.mode !== 'level') { lo = Math.min(0, lo); hi = Math.max(0, hi); }
     const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
@@ -167,14 +200,56 @@
       svg.append('g').selectAll('circle').data(valid).join('circle')
         .attr('cx', (r) => x(r.d)).attr('cy', (r) => y(scaleValue(r[field], c.mode)))
         .attr('r', valid.length < 80 ? 2.5 : 1).attr('fill', `var(${c.color})`);
+      if (visibleForecast.length) {
+        const lastActual = valid.at(-1);
+        const chain = lastActual && monthDiff(lastActual.d, visibleForecast[0].d) === 1
+          ? [lastActual, ...visibleForecast] : visibleForecast;
+        const segments = [];
+        let seg = [];
+        for (const pt of chain) {
+          if (seg.length && monthDiff(seg.at(-1).d, pt.d) !== 1) {
+            if (seg.length > 1) segments.push(seg);
+            seg = [pt];
+          } else {
+            seg.push(pt);
+          }
+        }
+        if (seg.length > 1) segments.push(seg);
+        const forecastLine = d3.line().x((r) => x(r.d)).y((r) => y(scaleValue(r[field], c.mode)));
+        segments.forEach((pts) => {
+          svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', `var(${c.color})`)
+            .attr('stroke-width', 2).attr('stroke-dasharray', '4 3').attr('d', forecastLine);
+        });
+        svg.append('g').selectAll('circle').data(visibleForecast).join('circle')
+          .attr('cx', (r) => x(r.d)).attr('cy', (r) => y(scaleValue(r[field], c.mode)))
+          .attr('r', 3.5).attr('fill', 'var(--panel)')
+          .attr('stroke', `var(${c.color})`).attr('stroke-width', 2);
+      }
     }
+    const byMonth = new Map(visible.map((r) => [r.month, { ...r, forecast: false }]));
+    visibleForecast.forEach((r) => {
+      const existing = byMonth.get(r.month);
+      if (!existing || !Number.isFinite(existing[field])) byMonth.set(r.month, { ...r, forecast: true });
+    });
+    const hoverPoints = [...byMonth.values()].sort((a, b) => a.d - b.d);
     const rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).attr('stroke', 'var(--axis)').attr('opacity', 0);
     const nearest = d3.bisector((r) => r.d).center;
     svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
       .attr('fill', 'transparent').on('pointermove', (event) => {
-        const row = visible[nearest(visible, x.invert(d3.pointer(event)[0]))];
+        const row = hoverPoints[nearest(hoverPoints, x.invert(d3.pointer(event)[0]))];
+        if (!row) return;
         rule.attr('x1', x(row.d)).attr('x2', x(row.d)).attr('opacity', 1);
-        tip.show(event, [{ text: row.month }, { text: `${chartLabel(c)} · ${format(row[field], c.mode)}`, color: `var(${c.color})` }]);
+        const lines = row.forecast
+          ? [
+            { text: t('tooltip.nowcastMonth', { m: row.month }) },
+            { text: `${chartLabel(c)} · ${format(row[field], c.mode)}`, color: `var(${c.color})` },
+            { text: t('tooltip.nowcastMeta', { d: row.updated }) },
+          ]
+          : [
+            { text: row.month },
+            { text: `${chartLabel(c)} · ${format(row[field], c.mode)}`, color: `var(${c.color})` },
+          ];
+        tip.show(event, lines);
       }).on('pointerleave', () => { tip.hide(); rule.attr('opacity', 0); });
   }
 
@@ -225,6 +300,14 @@
       tr.append(node('td', '', label), td, node('td', '', agency), node('td', '', latest(field)?.month || '—'));
       body.append(tr);
     });
+    if (nowcastRows.length) {
+      const latestNowcast = nowcastRows.at(-1);
+      const tr = node('tr'), td = node('td'), a = node('a', '', t('source.nowcastName'));
+      a.href = nowcastUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; td.append(a);
+      tr.append(node('td', '', t('source.NOWCAST')), td, node('td', '', 'Cleveland Fed'),
+        node('td', '', t('source.nowcastPeriod', { m: latestNowcast.month, d: latestNowcast.as_of })));
+      body.append(tr);
+    }
   }
 
   function render() {
@@ -238,7 +321,7 @@
   }
   $('year').addEventListener('change', drawTable);
   kit.onRedraw(render);
-  Promise.all([kit.csv('data/monthly.csv'), d3.json('variants.json')]).then(([data, catalog]) => {
+  Promise.all([kit.csv('data/monthly.csv'), d3.json('variants.json'), kit.csv('data/nowcast.csv').catch(() => [])]).then(([data, catalog, nowcast]) => {
     if (!data.length || !['month', 'fetched_at', ...numericFields].every((key) => data.columns.includes(key))) throw new Error('Invalid monthly CSV');
     const fields = data.columns.filter((name) => !['month', 'as_of', 'fetched_at'].includes(name));
     for (const c of configs.filter((chart) => chart.selector)) {
@@ -254,11 +337,18 @@
     rows = data.map((r) => ({ ...r, d: new Date(`${r.month}-01T00:00:00Z`),
       ...Object.fromEntries(fields.map((field) => [field, kit.num(r[field])])) })).sort((a, b) => a.d - b.d);
     if (rows.some((r) => !Number.isFinite(r.d.getTime()))) throw new Error('Invalid observation month');
+    if (nowcast.length && nowcast.columns && ['month', 'updated', 'as_of', ...nowcastFields].every((key) => nowcast.columns.includes(key))) {
+      const parsed = nowcast.map((r) => ({ ...r, d: new Date(`${r.month}-01T00:00:00Z`),
+        ...Object.fromEntries(nowcastFields.map((field) => [field, kit.num(r[field])])) })).sort((a, b) => a.d - b.d);
+      if (parsed.every((r) => Number.isFinite(r.d.getTime()))) nowcastRows = parsed;
+    }
     configs.forEach((c) => {
       const chartFields = [...Object.values(c.fields), ...Object.values(c.variants || {}).flatMap((v) => Object.values(v.fields))];
       const valid = rows.filter((r) => chartFields.some((field) => Number.isFinite(r[field])));
       if (!valid.length) { kit.ready(c.box); c.box.append(node('p', 'error', t('state.unavailable'))); return; }
-      c.range = kit.rangePicker(c.rangeHost, { min: valid[0].d, max: valid.at(-1).d, initial: '5y', onChange: () => drawChart(c) });
+      const forecastDates = nowcastRows.filter((r) => chartFields.some((field) => Number.isFinite(r[field]))).map((r) => r.d);
+      const maxDate = d3.max([valid.at(-1).d, ...forecastDates]);
+      c.range = kit.rangePicker(c.rangeHost, { min: valid[0].d, max: maxDate, initial: '5y', onChange: () => drawChart(c) });
     });
     const years = [...new Set(rows.slice().reverse().map((r) => r.month.slice(0, 4)))];
     years.forEach((year) => { const option = node('option', '', year); option.value = year; $('year').append(option); });

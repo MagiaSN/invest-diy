@@ -5,13 +5,13 @@ from datetime import date, timedelta
 ETF_SCHEDULES = {"47 15 * * 1-5", "37 1 * * 2-6"}
 PROFIT_SCHEDULES = {"17 1 * * 1-5", "17 8 * * 1-5"}
 GOLD_SCHEDULE = "53 15 7-10,15 * *"
-US_MACRO_SCHEDULE = "43 1 2 * *"
+US_MACRO_SCHEDULE = "43 1 * * *"
 CALENDAR_SCHEDULE = "33 0 * * *"
 REQUIRED_OUTPUTS = {
     "financial-calendar": ("events.csv", "earnings.json"),
     "cn-track-pboc-gold": ("kpi.csv", "monthly.csv", "annual.csv", "phases.csv"),
     "company-profit": ("history.json", "history.js", "cmoc-history.js", "cnooc-history.js", "catl-history.js", "company-profit.html", "market-status.csv"),
-    "us-track-macro": ("monthly.csv",),
+    "us-track-macro": ("monthly.csv", "nowcast.csv"),
 }
 
 

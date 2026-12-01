@@ -12,24 +12,29 @@ page, after the PE calculator and company-profit forecast.
 .venv/bin/python3 -m investdiy.us_track_macro --skip-fetch
 ```
 
-The first command downloads monthly series from FRED, BLS and BEA without API keys.
-The second rebuilds output from the cached snapshot, preserving its fetch time.
-The shared `update.yml` workflow refreshes and publishes this tool at **09:43
-Beijing time on the 2nd of each month** (`43 1 2 * *` UTC). This collects releases
-made during the preceding month; observation months still differ by indicator.
-Other scheduled slots reuse its cached output, unless the output is missing.
+The first command downloads monthly series from FRED, BLS and BEA together with
+daily inflation nowcasts from the Federal Reserve Bank of Cleveland, without API
+keys. The second rebuilds output from the cached snapshot, preserving its fetch
+time. The shared `update.yml` workflow refreshes and publishes this tool daily at
+**09:43 Beijing time** (`43 1 * * *` UTC). This keeps the Cleveland Fed CPI and
+PCE nowcasts up to date every day and picks up monthly official releases as soon
+as they appear; observation months still differ by indicator. Other scheduled
+slots reuse its cached output, unless `monthly.csv` or `nowcast.csv` is missing.
 Choose `refresh_scope: us-track-macro` for a manual update of this tool; other
 tools reuse valid cached outputs. Failed collection prevents publication.
 Routine local synchronization imports the workflow's `site` artifact under the
 repository's [data update SOP](../development.md#data-update-sop).
 
-Raw history is saved in `investdiy/us_track_macro/data/raw/fred.json`; the page
-reads `data/out/monthly.csv`. Both locations are git-ignored. A failed fetch,
-invalid series or regressing latest observation aborts the refresh with a nonzero
-exit code and leaves the previous snapshot and dashboard intact. All series are
-validated and calculated before the snapshot or output is replaced. The CSV is
-replaced atomically. FRED and BEA histories and BLS observations from 1989 are downloaded on each run to incorporate
-revisions; old and new observations are not merged across snapshots.
+Raw history and nowcast snapshots are saved in
+`investdiy/us_track_macro/data/raw/fred.json`; the page reads
+`data/out/monthly.csv` and `data/out/nowcast.csv`. Both locations are
+git-ignored. A failed fetch, invalid series or regressing latest observation or
+nowcast date aborts the refresh with a nonzero exit code and leaves the previous
+snapshot and dashboard intact. All series and nowcasts are validated and
+calculated before the snapshot or outputs are replaced. Both CSVs are replaced
+atomically. FRED and BEA histories and BLS observations from 1989 are downloaded
+on each run to incorporate revisions; old and new observations are not merged
+across snapshots.
 
 ## Sources and definitions
 
@@ -44,6 +49,7 @@ The links below document original agencies, units and adjustment conventions.
 | Unemployment | [UNRATE](https://fred.stlouisfed.org/series/UNRATE) | BLS | U-3 unemployment rate, civilian labor force aged 16+, seasonally adjusted. |
 | Payrolls | [PAYEMS](https://fred.stlouisfed.org/series/PAYEMS) | BLS | Total nonfarm jobs, thousands, seasonally adjusted; establishment survey. |
 | Federal funds | [FEDFUNDS](https://fred.stlouisfed.org/series/FEDFUNDS) | Federal Reserve Board | Monthly average effective federal funds rate, percent, not seasonally adjusted. Not the target range or month-end rate. |
+| Inflation nowcast | [Inflation Nowcasting](https://www.clevelandfed.org/indicators-and-data/inflation-nowcasting) | Cleveland Fed | Daily model estimates of unreleased monthly YoY and MoM percent changes for all-items CPI, core CPI, all-items PCE and core PCE. |
 
 The [variant catalog](../../investdiy/us_track_macro/web/variants.json) lists the source codes used by the collector and the charts.
 
@@ -71,8 +77,14 @@ The [variant catalog](../../investdiy/us_track_macro/web/variants.json) lists th
   retained to calculate the first displayed changes. Final-demand PPI starts in
   November 2009; its YoY series starts a year later.
 - Every headline and source row carries its own latest month. PCE may lag the
-  other indicators. The home-page `as_of` date is the month-end of the slowest
-  source's latest observation; `fetched_at` is the UTC retrieval timestamp.
+  other indicators. In `monthly.csv`, `as_of` is the month-end of the slowest
+  official monthly source; `nowcast.csv` records the Cleveland Fed's latest
+  update date as `as_of`, which is also used for the home-page date and daily
+  freshness checks. `fetched_at` is the UTC retrieval timestamp.
+- Nowcast points are overlaid on the CPI and PCE charts (all-items and core, YoY
+  and MoM) only for months after each series's latest official release, drawn
+  with a dashed line and hollow markers. Adjacent actual-to-nowcast months are
+  connected with a dashed segment; gaps across missing months are never bridged.
 - The page flags headline observations more than 75 calendar days after their
   observation month-end. A successful fetch is not a promise of a new release.
 
@@ -107,6 +119,8 @@ asynchronous release periods, failure retention and offline rebuilds.
 
 Historical values may change with seasonal revisions and payroll benchmarks.
 This tool shows the latest available history, not what was known on a historical
-release date. Consensus forecasts, release calendars and the FOMC target range are outside its scope. FRED availability and source release
+release date. Inflation nowcasts are model estimates rather than official
+releases, and are shown only for all-items and core CPI and PCE rates. Consensus
+forecasts, release calendars and the FOMC target range are outside its scope. FRED availability and source release
 delays can prevent updates. CPI/PPI derived rates can differ slightly from news
 headlines due to source precision, rounding and revisions.

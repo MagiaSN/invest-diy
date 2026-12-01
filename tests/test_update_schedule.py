@@ -93,8 +93,14 @@ class ScheduleTests(unittest.TestCase):
         for slug in ("company-profit", "cn-track-pboc-gold", "ashare-track-national-team-etf"):
             self.assertFalse(self.due(slug, "", **options))
             self.assertTrue(self.due(slug, "", asof="", **options))
-        (self.data / "monthly.csv").unlink()
-        self.assertTrue(self.due("us-track-macro", next(iter(ETF_SCHEDULES))))
+        self.assertEqual(US_MACRO_SCHEDULE, "43 1 * * *")
+        self.assertTrue(self.due("us-track-macro", US_MACRO_SCHEDULE, day=19))
+        for name in REQUIRED_OUTPUTS["us-track-macro"]:
+            with self.subTest(name=name):
+                path = self.data / name
+                path.unlink()
+                self.assertTrue(self.due("us-track-macro", next(iter(ETF_SCHEDULES))))
+                path.touch()
 
 
 if __name__ == "__main__":

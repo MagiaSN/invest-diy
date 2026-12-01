@@ -10,11 +10,18 @@ from openpyxl import load_workbook
 from requests.utils import default_user_agent
 
 from ..common import csvio, net
-from .model import (FIELDS, HEADLINE_SERIES, LEGACY_FIELDS, PROVIDERS, SERIES,
-                    build_monthly, observation_value, parse_series)
+from .model import (FIELDS, HEADLINE_SERIES, LEGACY_FIELDS, NOWCAST_FIELDS,
+                    PROVIDERS, SERIES, build_monthly, build_nowcast,
+                    observation_value, parse_nowcast, parse_series)
 
 DATA = Path(__file__).resolve().parent / "data"
 URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+NOWCAST_URL = "https://www.clevelandfed.org/indicators-and-data/inflation-nowcasting"
+
+
+def fetch_nowcast():
+    response = net.get(NOWCAST_URL, retries=2, timeout=30)
+    return parse_nowcast(response.text)
 
 
 def fetch_series(series_id):
@@ -111,13 +118,28 @@ def run(data_dir: Path = DATA, *, skip_fetch=False):
             raise ValueError("No cached snapshot; run without --skip-fetch first")
         snapshot = previous
     else:
-        series = collect_series()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            series_job = pool.submit(collect_series)
+            nowcast_job = pool.submit(fetch_nowcast)
+            series = series_job.result()
+            try:
+                nowcast = nowcast_job.result()
+            except Exception as exc:
+                raise RuntimeError(f"Refresh failed for Cleveland Fed inflation nowcast. Existing data retained: {exc}") from exc
         if previous:
             for sid, old in previous["series"].items():
                 if sid in series and max(series[sid]) < max(old):
                     raise RuntimeError(f"{sid}: latest observation regressed. Existing data retained.")
-        snapshot = {"fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "series": series}
+            old_nowcast = previous.get("nowcast")
+            if old_nowcast and nowcast["as_of"] < old_nowcast["as_of"]:
+                raise RuntimeError("Cleveland Fed inflation nowcast date regressed. Existing data retained.")
+        snapshot = {
+            "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "series": series,
+            "nowcast": nowcast,
+        }
     rows = build_monthly(snapshot["series"], snapshot["fetched_at"])
+    nowcast_rows = build_nowcast(snapshot["nowcast"], snapshot["fetched_at"]) if "nowcast" in snapshot else None
     if not skip_fetch:
         snapshot_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = snapshot_path.with_suffix(".tmp")
@@ -125,5 +147,8 @@ def run(data_dir: Path = DATA, *, skip_fetch=False):
         temporary.replace(snapshot_path)
     fields = LEGACY_FIELDS if snapshot["series"].keys() == HEADLINE_SERIES.keys() else FIELDS
     csvio.atomic_csv(data_dir / "out" / "monthly.csv", rows, fields)
-    print(f"Wrote {len(rows)} months; all sources available through {rows[0]['as_of']}; fetched {snapshot['fetched_at']}")
+    if nowcast_rows is not None:
+        csvio.atomic_csv(data_dir / "out" / "nowcast.csv", nowcast_rows, NOWCAST_FIELDS)
+    nowcast_note = f"; nowcast updated {nowcast_rows[0]['as_of']} ({len(nowcast_rows)} months)" if nowcast_rows else ""
+    print(f"Wrote {len(rows)} months; all sources available through {rows[0]['as_of']}{nowcast_note}; fetched {snapshot['fetched_at']}")
     return rows

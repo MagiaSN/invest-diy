@@ -24,8 +24,8 @@ on:
     # Company profit metal prices and FX: 09:17 and 16:17 Beijing, Mon-Fri.
     - cron: "17 1 * * 1-5"
     - cron: "17 8 * * 1-5"
-    # US macro: 09:43 Beijing on the 2nd of each month, after the preceding month's releases.
-    - cron: "43 1 2 * *"
+    # US macro: 09:43 Beijing every day for Cleveland Fed inflation nowcasts and newly released monthly data.
+    - cron: "43 1 * * *"
     # Financial calendar: 08:33 Beijing every day, including weekends.
     - cron: "33 0 * * *"
   workflow_dispatch:

@@ -24,6 +24,49 @@ def fixture():
     return series
 
 
+def nowcast_fixture(as_of="2024-04-01"):
+    return {
+        "as_of": as_of,
+        "months": {
+            "2024-04": {
+                "cpi_yoy": 3.45, "cpi_mom": 0.31,
+                "cpi_core_yoy": 3.62, "cpi_core_mom": 0.28,
+                "pce_yoy": 2.71, "pce_mom": 0.26,
+                "pce_core_yoy": 2.78, "pce_core_mom": 0.24,
+                "updated": as_of,
+            },
+            "2024-03": {
+                "cpi_yoy": None, "cpi_mom": None,
+                "cpi_core_yoy": None, "cpi_core_mom": None,
+                "pce_yoy": 2.65, "pce_mom": 0.30,
+                "pce_core_yoy": 2.74, "pce_core_mom": 0.29,
+                "updated": as_of,
+            },
+        },
+    }
+
+
+NOWCAST_HTML = """
+<table class="table-default">
+  <caption>Inflation, month-over-month percent change</caption>
+  <thead><tr><th>Month</th><th>CPI</th><th>Core CPI</th><th>PCE</th><th>Core PCE</th><th>Updated</th></tr></thead>
+  <tbody>
+    <tr><td>December 2026</td><td>0.41</td><td>0.24</td><td>0.37</td><td>0.28</td><td>12/01</td></tr>
+    <tr><td>November 2026</td><td>-0.00</td><td></td><td>0.14</td><td>0.27</td><td>12/01</td></tr>
+  </tbody>
+  <tfoot><tr><td colspan="6">Note: blank means actual data released.</td></tr></tfoot>
+</table>
+<table class="table-default">
+  <caption>Inflation, year-over-year percent change</caption>
+  <thead><tr><th>Month</th><th>CPI</th><th>Core CPI</th><th>PCE</th><th>Core PCE</th><th>Updated</th></tr></thead>
+  <tbody>
+    <tr><td>December 2026</td><td>3.93</td><td>2.91</td><td>3.83</td><td>3.34</td><td>12/01</td></tr>
+    <tr><td>November 2026</td><td>3.79</td><td></td><td>3.78</td><td>3.38</td><td>12/01</td></tr>
+  </tbody>
+</table>
+"""
+
+
 class ModelTests(unittest.TestCase):
     def test_source_contract_missing_and_incomplete_month(self):
         for header in ["observation_date", "DATE"]:
@@ -95,11 +138,35 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(model.parse_series("DATE,PCETRIM12M159SFRBDAL\n2024-01-01,-1.0\n",
                                            "PCETRIM12M159SFRBDAL"), {"2024-01": -1.})
 
+    def test_parse_and_build_nowcast_handles_blanks_negative_zero_and_year_rollover(self):
+        parsed = model.parse_nowcast(NOWCAST_HTML, today=date(2026, 12, 1))
+        self.assertEqual(parsed["as_of"], "2026-12-01")
+        self.assertEqual(parsed["months"]["2026-11"]["cpi_mom"], 0.0)
+        self.assertIsNone(parsed["months"]["2026-11"]["cpi_core_mom"])
+        self.assertIsNone(parsed["months"]["2026-11"]["cpi_core_yoy"])
+        rows = model.build_nowcast(parsed, "2026-12-01T16:00:00+00:00")
+        self.assertEqual([r["month"] for r in rows], ["2026-12", "2026-11"])
+        self.assertEqual(set(rows[0]), set(model.NOWCAST_FIELDS))
+        self.assertEqual(rows[0]["pce_core_yoy"], 3.34)
+        self.assertEqual(model.parse_nowcast_updated("12/31", today=date(2027, 1, 1)), "2026-12-31")
+        self.assertEqual(model.parse_nowcast_updated("01/02", today=date(2027, 1, 2)), "2027-01-02")
+
+    def test_parse_nowcast_rejects_missing_tables_bad_headers_and_bad_values(self):
+        for html in [
+            "<html>no tables</html>",
+            "<table><caption>Inflation, month-over-month percent change</caption><thead><tr><th>Month</th></tr></thead><tbody></tbody></table>",
+            NOWCAST_HTML.replace("3.93", "NaN"),
+            NOWCAST_HTML.replace("Core PCE", "Other"),
+        ]:
+            with self.subTest(html=html[:40]), self.assertRaises(ValueError):
+                model.parse_nowcast(html, today=date(2026, 12, 1))
+
 
 class FetchTests(unittest.TestCase):
     def setUp(self):
         for collector in ("fetch_bea", "fetch_bls"):
             self.enterContext(patch.object(fetch, collector, side_effect=lambda ids: {sid: fixture()[sid] for sid in ids}))
+        self.enterContext(patch.object(fetch, "fetch_nowcast", side_effect=lambda: nowcast_fixture()))
 
     def test_legacy_snapshot_rebuild_and_upgrade(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -141,12 +208,35 @@ class FetchTests(unittest.TestCase):
             with patch.object(fetch, "fetch_series", side_effect=lambda sid: fixture()[sid]):
                 fetch.run(root)
             original = (root / "out/monthly.csv").read_bytes()
-            with patch.object(fetch, "fetch_series", side_effect=AssertionError("offline")):
+            with patch.object(fetch, "fetch_series", side_effect=AssertionError("offline")), \
+                    patch.object(fetch, "fetch_nowcast", side_effect=AssertionError("offline")):
                 fetch.run(root, skip_fetch=True)
             self.assertEqual((root / "out/monthly.csv").read_bytes(), original)
             snapshot = json.loads((root / "raw/fred.json").read_text())
             self.assertIn(snapshot["fetched_at"].encode(), original)
             self.assertIn(b",,", original)
+            nowcast_csv = (root / "out/nowcast.csv").read_text(encoding="utf-8")
+            self.assertIn("2024-04,3.45,0.31", nowcast_csv)
+
+    def test_failed_or_regressing_nowcast_preserves_all_files(self):
+        for regression in (False, True):
+            with self.subTest(regression=regression), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                with patch.object(fetch, "fetch_series", side_effect=lambda sid: fixture()[sid]):
+                    fetch.run(root)
+                files = [root / "raw/fred.json", root / "out/monthly.csv", root / "out/nowcast.csv"]
+                before = [p.read_bytes() for p in files]
+
+                def bad_nowcast():
+                    if regression:
+                        return nowcast_fixture("2024-03-31")
+                    raise ValueError("cleveland fed unavailable")
+
+                with patch.object(fetch, "fetch_series", side_effect=lambda sid: fixture()[sid]), \
+                        patch.object(fetch, "fetch_nowcast", side_effect=bad_nowcast), \
+                        self.assertRaises(RuntimeError):
+                    fetch.run(root)
+                self.assertEqual([p.read_bytes() for p in files], before)
 
 
 class ProviderTests(unittest.TestCase):
