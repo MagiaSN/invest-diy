@@ -110,7 +110,9 @@ def update_sse(start: str, end: str) -> None:
     print(f"[SSE] {len(have)} days held, {len(todo)} weekdays to query")
     recent = (date.today() - timedelta(days=3)).isoformat()
     holidays = []
-    with ThreadPoolExecutor(6) as ex:
+    # avoid concurrent bursts on small incremental refreshes, which can trigger SSE 403 responses
+    workers = 1 if len(todo) <= 5 else 4
+    with ThreadPoolExecutor(workers) as ex:
         for i, (day, got) in enumerate(zip(todo, ex.map(fetch_sse_day, todo))):
             if got:
                 rows += got

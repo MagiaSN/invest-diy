@@ -15,6 +15,12 @@ REQUIRED_OUTPUTS = {
 }
 
 
+def prev_weekday(today: date) -> date:
+    """Return the latest Monday-Friday date strictly before today."""
+    delta = 3 if today.weekday() == 0 else 2 if today.weekday() == 6 else 1
+    return today - timedelta(days=delta)
+
+
 def due_for_refresh(tool, meta: dict, *, event: str, schedule: str, today: date,
                     refresh_scope: str = "all") -> bool:
     """Selected manual refreshes and missing outputs override normal schedules."""
@@ -38,4 +44,7 @@ def due_for_refresh(tool, meta: dict, *, event: str, schedule: str, today: date,
     if tool.slug == "cn-track-pboc-gold":
         target = (today.replace(day=1) - timedelta(days=1)).isoformat()
         return schedule == GOLD_SCHEDULE and (today.day in (7, 15) or asof < target)
+    if tool.slug == "ashare-track-national-team-etf":
+        # Catch up on weekday profit slots when ETF cron slots are delayed/dropped or SZSE lags Friday to Monday.
+        return schedule in ETF_SCHEDULES or (schedule in PROFIT_SCHEDULES and asof < prev_weekday(today).isoformat())
     return schedule in ETF_SCHEDULES

@@ -36,10 +36,28 @@ class ScheduleTests(unittest.TestCase):
         for schedule in schedules:
             with self.subTest(schedule=schedule):
                 self.assertEqual(self.due("company-profit", schedule), schedule in PROFIT_SCHEDULES)
-                self.assertEqual(self.due("ashare-track-national-team-etf", schedule), schedule in ETF_SCHEDULES)
+                self.assertEqual(self.due("ashare-track-national-team-etf", schedule, asof="2026-11-18"), schedule in ETF_SCHEDULES)
                 self.assertEqual(self.due("cn-track-pboc-gold", schedule, day=7), schedule == GOLD_SCHEDULE)
                 self.assertEqual(self.due("us-track-macro", schedule, day=2), schedule == US_MACRO_SCHEDULE)
                 self.assertEqual(self.due("financial-calendar", schedule), schedule == CALENDAR_SCHEDULE)
+
+    def test_etf_catches_up_on_weekday_profit_slots_and_supports_manual_scope(self):
+        # Tuesday 2026-11-17: previous weekday is Monday 2026-11-16
+        for schedule in PROFIT_SCHEDULES:
+            self.assertTrue(self.due("ashare-track-national-team-etf", schedule, day=17, asof="2026-11-13"))
+            self.assertFalse(self.due("ashare-track-national-team-etf", schedule, day=17, asof="2026-11-16"))
+        # Monday 2026-11-16: previous weekday is Friday 2026-11-13
+        profit_slot = next(iter(PROFIT_SCHEDULES))
+        self.assertTrue(self.due("ashare-track-national-team-etf", profit_slot, day=16, asof="2026-11-12"))
+        self.assertFalse(self.due("ashare-track-national-team-etf", profit_slot, day=16, asof="2026-11-13"))
+        # Non-profit slots still skip stale ETF
+        for schedule in (CALENDAR_SCHEDULE, GOLD_SCHEDULE, US_MACRO_SCHEDULE):
+            self.assertFalse(self.due("ashare-track-national-team-etf", schedule, day=17, asof="2026-11-13"))
+        # Manual ETF scope refreshes only ETF when other caches are complete
+        manual = dict(event="workflow_dispatch", refresh_scope="ashare-track-national-team-etf")
+        self.assertTrue(self.due("ashare-track-national-team-etf", "", **manual))
+        for slug in ("company-profit", "cn-track-pboc-gold", "us-track-macro", "financial-calendar"):
+            self.assertFalse(self.due(slug, "", **manual))
 
     def test_calendar_scope_and_recovery_after_partial_refresh(self):
         manual = dict(event="workflow_dispatch", refresh_scope="financial-calendar")

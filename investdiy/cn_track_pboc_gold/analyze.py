@@ -64,12 +64,18 @@ def load() -> tuple[list[dict], list[dict]]:
     for m in sorted(imf.keys() & safe.keys()):
         c = {"month": m}
         ok = True
+        compared = 0
         for f in ("gold_10k_oz", "gold_usd_yi"):
-            a, b = float(imf[m][f]), float(safe[m][f])
+            raw_a, raw_b = imf[m].get(f, ""), safe[m].get(f, "")
+            a = float(raw_a) if raw_a not in (None, "") else ""
+            b = float(raw_b) if raw_b not in (None, "") else ""
             c[f"imf_{f}"], c[f"safe_{f}"] = a, b
-            ok &= abs(a - b) < CHECK_TOL
-        c["match"] = int(ok)
-        compare.append(c)
+            if a != "" and b != "":
+                ok &= abs(a - b) < CHECK_TOL
+                compared += 1
+        if compared:
+            c["match"] = int(ok)
+            compare.append(c)
     return rows, compare
 
 

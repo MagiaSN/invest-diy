@@ -79,6 +79,19 @@ def classify(flow: float, normal: float, strong: float) -> str:
     return ""
 
 
+def latest_complete_day(pool: dict[str, dict], shares: dict[str, dict[str, float]]) -> str | None:
+    """Return the latest date present in every exchange represented in the pool.
+
+    SSE and SZSE publish on independent schedules and either source can fail
+    transiently (for example SSE 403). Capping analysis at the common latest
+    exchange date prevents publishing a partial day missing an entire exchange.
+    """
+    sse_dates = {d for c in pool if not c.startswith("1") for d in shares[c]}
+    szse_dates = {d for c in pool if c.startswith("1") for d in shares[c]}
+    latest = [max(dates) for dates in (sse_dates, szse_dates) if dates]
+    return min(latest) if latest else None
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     pool = {e["code"]: e for e in load_pool(OUT)}  # built by holders.py, default pool otherwise
@@ -98,6 +111,13 @@ def main() -> None:
     for c in missing:
         print(f"[warning] {c} {pool[c]['name_en']} has no unit data (the next fetch will backfill it); skipped this time")
         pool.pop(c)
+
+    cutoff = latest_complete_day(pool, shares)
+    if cutoff:
+        skipped = [d for d in days if d > cutoff and any(d in shares[c] for c in pool)]
+        if skipped:
+            print(f"[warning] holding back {skipped[0]}..{skipped[-1]} until both SSE and SZSE have unit data (cutoff {cutoff})")
+        days = [d for d in days if d <= cutoff]
 
     # ---- per ETF ----
     etf_rows = []

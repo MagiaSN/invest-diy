@@ -35,6 +35,7 @@ on:
         type: choice
         options:
           - all
+          - ashare-track-national-team-etf
           - company-profit
           - us-track-macro
           - financial-calendar
