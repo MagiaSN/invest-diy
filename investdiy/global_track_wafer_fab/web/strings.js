@@ -136,11 +136,11 @@ i18n.add({
     'file.summary': '总览摘要',
 
     'about.title': '口径、数据来源与局限说明',
-    'about.scope': '覆盖范围（仅先进制程 300mm 晶圆厂）：先进逻辑涵盖 ≤7nm 级（7nm/N7/Intel 7 至 2nm/18A/1.4nm）；先进存储涵盖 1α/1β/1γ EUV 与 DUV DRAM、HBM3/3E/4、长鑫 G4/G5 DDR5/LPDDR5X，以及 ≥176 层（主力 200–332 层）3D NAND。',
-    'about.exclusions': '明确排除项：28nm/14nm/12nm 等成熟与特色工艺晶圆厂（如联电 UMC、格罗方德 GlobalFoundries、台积电德国 ESMC 德累斯顿厂、熊本一厂、台南 Fab 14、南京 Fab 16、三星奥斯汀 S2、美光弗吉尼亚 Fab 6 等）、纯先进封装测试厂（OSAT / CoWoS 后端厂），以及已正式取消的项目（如英特尔德国马格德堡厂，已于 2025 年 7 月取消）。南亚科等中小规模 10nm 级消费级 DRAM 产线暂未纳入。',
+    'about.scope': '覆盖范围（仅先进制程 300mm 晶圆厂）：先进逻辑涵盖 ≤7nm 级（7nm/N7/Intel 7 至 2nm/18A/1.4nm，含研发母厂与公开报道的先进项目）；先进存储涵盖 1α/1β/1γ 及南亚科 1B–1E EUV DRAM、HBM3/3E/4、长鑫 G4/G5 DDR5/LPDDR5X，以及 ≥176 层（主力 200–332 层）3D NAND。',
+    'about.exclusions': '明确排除项：28nm/14nm/12nm 等成熟与特色工艺晶圆厂（如联电 UMC、格罗方德 GlobalFoundries、台积电德国 ESMC 德累斯顿厂、熊本一厂、台南 Fab 14、南京 Fab 16、三星奥斯汀 S2、华虹成熟产线等）、纯先进封装测试厂（OSAT / CoWoS 后端厂），以及已正式取消的项目（如英特尔德国马格德堡厂，已于 2025 年 7 月取消）。注：美光弗吉尼亚 Fab 6 因 2026 年 5 月启动 1α DRAM 制造已纳入，南亚科新北 Fab 5A 因规划导入 1B–1E 与 EUV 已纳入。',
     'about.capacity': '产能口径与不可比性：多数头部晶圆厂（如三星平泽/华城、美光各厂、SK 海力士利川、铠侠/闪迪单厂）仅披露公司级合并产能而不公开单厂 WPM 拆分；本工具对未公开数据保留为空并明确标注“未披露”，绝不臆造数字，同时区分“官方目标”与“行业估算”。不同类别（逻辑 vs DRAM vs NAND）的单片晶圆复杂度、光罩层数与产值差异极大，不可直接等价相加。',
     'about.sources': '数据来源与本地扩展：厂区位置、制程、状态与投资进展整理自各公司官网制造基地页面、公开新闻稿及维基百科全球晶圆厂清单（支持通过命令行 --check-wiki 核对维基百科修订时间，并通过 data/manual/fab-overrides.json 在本地补充或修正单厂信息）。',
-    'about.limits': '局限性：超大型园区（如台积电 Fab 18、三星平泽 P1–P4）包含多期厂房与动态产线转换，本工具按主要园区或阶段聚合展示；部分在建及规划项目的投产年份与工艺路线可能随行业周期、补贴落地及客户订单发生变化。',
+    'about.limits': '局限性：条目同时包含超大型园区（如台积电台南 Fab 18 及两座新增 3nm 厂、三星平泽 P1–P4）、独立单厂（如美光铜锣 P5、英特尔 Fab 42/52/62）与研发厂（如台积电 Fab 12、英特尔 D1X、三星器兴 NRD-K、Terafab 奥斯汀研发厂），总厂数属于混合粒度统计；公开媒体报道的研发、在建或规划项目（如华力 Fab 6 7nm 研发、长鑫上海厂、长江存储第四厂、Terafab 格莱姆斯县基地）的商业量产与月产能仍待后续核实。',
   },
   en: {
     'eyebrow': 'Global Semiconductors · Leading-Edge Manufacturing',
@@ -278,10 +278,10 @@ i18n.add({
     'file.summary': 'Summary',
 
     'about.title': 'Methodology, Scope & Limitations',
-    'about.scope': 'Scope (advanced-node 300mm fabs only): leading-edge logic at ≤7nm class (7nm/N7/Intel 7 through 2nm/18A/1.4nm); advanced DRAM/HBM (1α/1β/1γ EUV and DUV, HBM3/3E/4, CXMT G4/G5 DDR5/LPDDR5X); and advanced 3D NAND (≥176 layers, centered on 200–332L).',
-    'about.exclusions': 'Explicit exclusions: mature and specialty fabs (such as UMC, GlobalFoundries, ESMC Dresden 12–28nm, TSMC Kumamoto Phase 1, Fab 14/16, Samsung Austin S2, Micron Fab 6 Manassas), standalone packaging/OSAT plants (e.g. CoWoS/HBM back-end sites), and formally cancelled projects (e.g. Intel Magdeburg, cancelled July 2025). Smaller 10nm-class consumer DRAM lines such as Nanya are outside this major-fab scope.',
+    'about.scope': 'Scope (advanced-node 300mm fabs only): leading-edge logic at ≤7nm class (7nm/N7/Intel 7 through 2nm/18A/1.4nm, including R&D mother fabs and publicly reported advanced projects); advanced DRAM/HBM (1α/1β/1γ, Nanya 1B–1E EUV DRAM, HBM3/3E/4, CXMT G4/G5 DDR5/LPDDR5X); and advanced 3D NAND (≥176 layers, centered on 200–332L).',
+    'about.exclusions': 'Explicit exclusions: mature and specialty fabs (such as UMC, GlobalFoundries, ESMC Dresden 12–28nm, TSMC Kumamoto Phase 1, Fab 14/16, Samsung Austin S2, mature Hua Hong lines), standalone packaging/OSAT plants (e.g. CoWoS/HBM back-end sites), and formally cancelled projects (e.g. Intel Magdeburg, cancelled July 2025). Micron Fab 6 Manassas (started 1α DRAM in May 2026) and Nanya Fab 5A (1B–1E EUV DRAM) are included.',
     'about.capacity': 'Capacity disclosure and comparability: several major manufacturers (Samsung Pyeongtaek/Hwaseong, Micron individual fabs, SK hynix Icheon, Kioxia/SanDisk individual plants) report consolidated capacity rather than building-level WPM splits. Undisclosed sites stay blank instead of being invented, and disclosed entries distinguish official targets from industry estimates. Wafer starts across logic, DRAM and NAND differ sharply in mask layers, cost and value and should not be treated as interchangeable units.',
     'about.sources': 'Sources and local overrides: site locations, nodes, status and capex milestones are compiled from official manufacturer site pages, public disclosures and the Wikipedia list of semiconductor fabrication plants. Running with --check-wiki records Wikipedia revision metadata locally, and data/manual/fab-overrides.json allows validated local updates.',
-    'about.limits': 'Limitations: mega-campuses (such as TSMC Fab 18 or Samsung Pyeongtaek P1–P4) span multiple phases and dynamic line conversions and are mapped at campus or major-phase granularity. Target years and process plans for under-construction and planned fabs remain subject to capital-spending cycles, subsidies and customer demand.',
+    'about.limits': 'Limitations: entries combine mega-campuses (such as TSMC Fab 18 plus its two additional Tainan 3nm fabs, and Samsung Pyeongtaek P1–P4), standalone buildings (Micron Tongluo P5, Intel Fab 42/52/62) and R&D fabs (TSMC Fab 12, Intel D1X, Samsung Giheung NRD-K, Terafab Austin R&D), so site counts reflect mixed granularity. Publicly reported R&D, construction or planned projects (Huali Fab 6 7nm R&D, CXMT Shanghai, YMTC Fab 4, Terafab Grimes County) remain subject to execution and have unverified commercial WPM.',
   },
 });
