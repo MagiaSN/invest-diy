@@ -21,9 +21,9 @@ Reports appear on the listing market’s local calendar day. When multiple compa
 
 ### NVIDIA and Jensen Huang
 
-The calendar includes dated congressional appearances, requests and briefing deadlines, investigative subpoenas, agency announcements and company disclosures about internal inquiries. Each entry links to the issuing committee, agency or company. An announcement is dated to its publication and a subpoena to its service. Future appearances use the announced date and include a clock time only where published. The event detail identifies the witness or subject and the action taken.
+The calendar includes dated congressional appearances, requests and briefing deadlines, investigative subpoenas, agency announcements, company disclosures about internal inquiries, and related SEC filing milestones (such as Form NT 10-Q late-filing notices and Rule 12b-25 statutory deadlines). Each entry links to the issuing committee, agency, SEC EDGAR filing or company. An announcement or filing is dated to its publication or filing date, and a subpoena to its service. Future appearances and statutory filing cutoffs use the announced or prescribed date and include a clock time where published or fixed by rule (for example, the 17:30 ET EDGAR same-day filing cutoff under Regulation S-T Rule 13(a)(2)). The event detail identifies the witness, filing or subject and the action or rule involved.
 
-These one-off notices are manually reviewed in `investdiy/financial_calendar/nvidia_notices.json`. The update command merges the reviewed entries into the same calendar CSV as the macro releases. Edit the notices when a committee reschedules an appearance or an agency publishes a new milestone. Update the review date after checking the source list. The detail dialog shows this date independently of the macro refresh.
+These one-off notices are manually reviewed in `investdiy/financial_calendar/nvidia_notices.json`. The update command merges the reviewed entries into the same calendar CSV as the macro releases. Edit the notices when a committee reschedules an appearance, an agency publishes a new milestone or the company submits a delayed SEC filing. Update the review date after checking the source list. The detail dialog shows this date independently of the macro refresh.
 
 ## Dates and coverage
 

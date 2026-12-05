@@ -1,5 +1,5 @@
 {
-  "reviewed_on": "2026-11-24",
+  "reviewed_on": "2026-12-05",
   "events": [
     {
       "date": "2026-11-08", "kind": "review", "agency": "NVIDIA",
@@ -70,6 +70,20 @@
       "detail_zh": "参议院银行、住房和城市事务委员会将公开审查美国出口管制，列明证人为英伟达首席执行官黄仁勋。地点为德克森参议院办公楼 106 室，委员会页面提供直播入口。",
       "detail_en": "The Senate Banking Committee lists NVIDIA CEO Jensen Huang as the witness for its open hearing on US export controls in Dirksen Senate Office Building, room 106. The committee page provides the webcast.",
       "url": "https://www.banking.senate.gov/hearings/protecting-americas-ai-advantage-oversight-of-us-export-controls"
+    },
+    {
+      "date": "2026-12-04", "kind": "filing", "agency": "SEC",
+      "title_zh": "英伟达提交 10-Q 延期申报通知（NT 10-Q）", "title_en": "NVIDIA files Form NT 10-Q late-filing notice",
+      "detail_zh": "英伟达截至 2026 年 10 月 25 日的 2027 财年第三季度 10-Q 原定于当日（季末后第 40 个日历日）到期。公司按美国证监会 12b-25 规则提交 NT 10-Q，说明因董事会独立调查仍在进行且识别出财务报告内部控制重大缺陷而无法按期提交，预计在 5 个日历日宽限期内提交。",
+      "detail_en": "NVIDIA’s Form 10-Q for Q3 FY2027 (quarter ended October 25, 2026) was originally due on this date, 40 calendar days after quarter end for a large accelerated filer. NVIDIA filed Form 12b-25 (NT 10-Q), citing the ongoing independent board investigation and newly identified material weaknesses in internal control over financial reporting, and stated it expects to file within the five-calendar-day extension.",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000095/q3fy27nt10-q.htm"
+    },
+    {
+      "date": "2026-12-09", "time_et": "17:30", "kind": "filing_deadline", "agency": "SEC",
+      "title_zh": "英伟达 Q3 10-Q 延期宽限期最后提交时限", "title_en": "NVIDIA Form 10-Q extended SEC filing deadline",
+      "detail_zh": "按现行美国证监会 12b-25(b)(2)(ii) 规则，已按期提交 NT 10-Q 的发行人须在原定到期日（12 月 4 日）后的第 5 个日历日提交 10-Q 方可视为按期申报；按 S-T 条例第 13(a)(2) 条，须于美东时间 17:30（北京时间次日 06:30）前经 EDGAR 提交方可计为当日申报。逾期未交将构成逾期申报。",
+      "detail_en": "Under SEC Rule 12b-25(b)(2)(ii), a Form 10-Q covered by a timely Form 12b-25 is deemed timely filed if submitted on or before the fifth calendar day after the December 4 original due date. Under Regulation S-T Rule 13(a)(2), EDGAR submissions must begin by 17:30 ET to receive a December 9 filing date; missing this cutoff makes the Form 10-Q delinquent.",
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000095/q3fy27nt10-q.htm"
     }
   ]
 }
