@@ -74,28 +74,35 @@ Further pages of the same tool sit next to `index.html` (for example `web/backte
 
 ## Data update SOP
 
-When the user asks to update data, follow this order: **pull the latest available GitHub Actions data first, then update tools not covered by Actions locally**. Apply this to all tools unless the request names a narrower scope. A routine local refresh does not trigger workflows or publish the site.
+When the user asks to update data, follow this four-stage order:
 
-### 1. Check coverage and prerequisites
+1. **Pull the latest available GitHub Actions data to local** (including separate collection workflows).
+2. **Run local data updates** for tools not covered by Actions (plus any tool explicitly requested or rebuilt after local code changes).
+3. **Sync the latest public updates to GitHub** (push unpushed code commits if needed and refresh Actions via `update.yml`, without committing git-ignored data or leaking local-only tools).
+4. **Publish the public site** (`invest-diy.surge.sh`) — **if the user did not explicitly ask to publish, ask them before publishing**.
 
-Read `.github/workflows/` and the tools returned by `investdiy.registry.discover()` before deciding which tools need local fetching. Coverage depends on the workflow's actual collection logic, not just a tool's `visibility`: a local tool can have a dedicated workflow. Use the repository's default branch unless the user specifies another branch. Run commands from the repository root using `.venv/bin/python3`; Actions downloads require authenticated `gh` with repository/Actions read access.
+Apply all four stages unless the user specifies a narrower scope (for example, "pull Actions data only" or "update local tools only"). If the user already confirmed publication, Step 3 and Step 4 can be combined into a single `update.yml` run with `publish=true`.
+
+### Prerequisites and coverage
+
+Read `.github/workflows/` and the tools returned by `investdiy.registry.discover()` before deciding which tools need Actions sync versus local fetching. Coverage depends on the workflow's actual collection logic, not just a tool's `visibility`: a local tool can have a dedicated workflow. Use the repository's default branch unless the user specifies another branch. Run commands from the repository root using `.venv/bin/python3`; GitHub Actions downloads and workflow dispatches require authenticated `gh` with repository/Actions access.
 
 Current coverage:
 
-| Tool | Data source for a routine refresh |
-|---|---|
-| `ashare-track-national-team-etf` | `update.yml` → `site` artifact |
-| `cn-track-pboc-gold` | `update.yml` → `site` artifact |
-| `global-track-container-freight` | `sse-update.yml` → `sse-history-encrypted` artifact, imported with the existing sync command |
-| `cn-track-battery-schedule` | Local update command for TD market estimates and reviewed CATL reports |
-| `global-track-gold` | Local update command; no Actions coverage |
-| `global-track-copper` | Local update command; no Actions coverage |
-| `company-profit` | `update.yml` → `site` artifact; metal prices and FX snapshot |
-| `us-track-macro` | `update.yml` → `site` artifact; monthly US macroeconomic observations and daily Cleveland Fed inflation nowcasts |
-| `financial-calendar` | `update.yml` → `site` artifact with daily macro schedules and constituent earnings |
-| `pe-calculator` | Browser-only; no data update needed |
+| Tool | Visibility | Routine refresh source | Synced to `update.yml` / Surge? |
+|---|---|---|---|
+| `ashare-track-national-team-etf` | `public` | `update.yml` → `site` artifact | Yes |
+| `cn-track-pboc-gold` | `public` | `update.yml` → `site` artifact | Yes |
+| `company-profit` | `public` | `update.yml` → `site` artifact (metal prices and FX snapshot) | Yes |
+| `us-track-macro` | `public` | `update.yml` → `site` artifact (monthly US macro + daily Cleveland Fed nowcasts) | Yes |
+| `financial-calendar` | `public` | `update.yml` → `site` artifact (daily macro schedules and constituent earnings) | Yes |
+| `pe-calculator` | `public` | Browser-only; no data update needed | Page only |
+| `global-track-container-freight` | `local` | `sse-update.yml` → `sse-history-encrypted` artifact via the sync command | **No** (separate encrypted workflow only) |
+| `cn-track-battery-schedule` | `local` | Local update command (TD market estimates and reviewed CATL reports) | No |
+| `global-track-gold` | `local` | Local update command; no Actions coverage | No |
+| `global-track-copper` | `local` | Local update command; no Actions coverage | No |
 
-### 2. Pull Actions data
+### 1. Pull GitHub Actions data to local
 
 **Public tools:** select the newest retained `site` artifact from a completed `update.yml` run on the default branch. The existing helper checks the workflow, repository, branch and artifact expiry. For example, inspect the selected run with:
 
@@ -130,9 +137,9 @@ This requires `gpg` and the local key file `~/.local/share/invest-diy/sse-data-p
 
 Missing/expired artifacts, authentication failures or a missing decryption key are synchronization failures, not evidence that a tool lacks Actions coverage. Preserve existing data, continue with independent tools, and report the failure. Do not silently fall back to a full local fetch for an Actions-covered tool; follow an explicit user request for such a fallback.
 
-### 3. Update uncovered tools locally
+### 2. Run local data updates
 
-After attempting the Actions imports, run the `TOOL["update"]` command for each uncovered tool in scope, replacing its Python executable with `.venv/bin/python3` and preserving any arguments. With the current coverage, run each requested local update independently even if another fails:
+After attempting the Actions imports, run the `TOOL["update"]` command for each uncovered tool in scope, replacing its Python executable with `.venv/bin/python3` and preserving any arguments. Run each requested local update independently even if another fails:
 
 ```bash
 .venv/bin/python3 -m investdiy.cn_track_battery_schedule
@@ -140,13 +147,44 @@ After attempting the Actions imports, run the `TOOL["update"]` command for each 
 .venv/bin/python3 -m investdiy.global_track_copper
 ```
 
-Skip tools without an update command. Do not refetch ETF, PBoC gold, company-profit or shipping merely because their imported data uses a different release cadence. Recheck this list whenever workflows or tools change.
+Skip tools without an update command (`pe-calculator`). Do not refetch Actions-covered tools (`ashare-track-national-team-etf`, `cn-track-pboc-gold`, `company-profit`, `us-track-macro`, `financial-calendar`, `global-track-container-freight`) merely because their imported data uses a different release cadence, unless the user explicitly asks to refresh them locally or local code/source changes require a local rebuild. Recheck the uncovered list whenever workflows or tools change.
 
-### 4. Verify and report
+### 3. Sync updates to GitHub
+
+Data directories (`investdiy/*/data/` and `investdiy/dist/`) are git-ignored and **must never be committed**. Local-only tools (`visibility: local`, including `global-track-container-freight`, `cn-track-battery-schedule`, `global-track-gold` and `global-track-copper`) **must never enter `update.yml`, public exports or plaintext seed archives**; shipping's cloud history is managed exclusively by `sse-update.yml`.
+
+1. **Push unpushed code changes (if any):** inspect `git status --short` and `git log origin/<branch>..HEAD --oneline`. Confirm no data files or backups are staged, then push commits on the default branch (`git push origin main`) so GitHub Actions runs the latest code.
+2. **Refresh public tools on GitHub Actions (default path):** dispatch `update.yml` on the default branch with the narrowest applicable `refresh_scope` (`financial-calendar`, `company-profit`, `us-track-macro`, `ashare-track-national-team-etf`, or `all`) and `seed=false`. Set `-f publish=true` if Step 4 is already explicitly approved, or `-f publish=false` when waiting for publication confirmation:
+
+   ```bash
+   gh workflow run update.yml --repo MagiaSN/invest-diy --ref main -f refresh_scope=SCOPE -f publish=false
+   ```
+
+   This preserves Actions' complete raw cache for untouched public tools, updates the requested public tool(s) in the cloud, saves the new cache and uploads a fresh `site` artifact.
+3. **Avoid blind `seed=true`:** `seed=true` replaces the entire Actions cache with `seed.tar.gz`. Because Step 1 only imports `data/out/` from `site`, local raw caches (`data/*.csv` / `data/raw/`) for public tools can be older than Actions' own cache. Use `seed=true` only to bootstrap after cache eviction or when every included public tool's complete raw + output cache has been verified locally—and pack **only public tool data directories**, never `visibility: local` tools (especially `global_track_container_freight`). Delete the temporary `seed-data` draft release once the run saves its cache.
+4. **Watch the workflow run** (`gh run watch RUN_ID --repo MagiaSN/invest-diy --exit-status`) and verify that `update` succeeded and passed the data freshness check. If no public code or public data changed since the latest Actions run, skip dispatching `update.yml` and report that Actions is already current.
+
+### 4. Publish the site (ask unless explicitly requested)
+
+Before publishing to `https://invest-diy.surge.sh/`:
+
+- **If the user did not explicitly request publication**, stop after confirming the updated data/workflow status and **ask the user** whether to publish (and by which path):
+  1. Trigger `update.yml` with `-f publish=true` (recommended when syncing through Actions; can be combined with Step 3 when publication is already requested).
+  2. Skip publishing (leave `publish=false` / local only).
+  3. Run `.venv/bin/python3 local/publish.py` directly from local public `data/out/` (only if the user explicitly wants to publish locally without running Actions).
+- **If the user explicitly requested publication**, proceed directly via `update.yml` with `-f publish=true` (combined with Step 3 when applicable) or `local/publish.py` if specified, wait for `publish` to finish, and verify the live site (`https://invest-diy.surge.sh/api/tools.json` and the updated tool's public data files).
+
+### 5. Verify and report
 
 Inspect each updated tool's output dates and source status; a zero exit code alone does not prove every source refreshed successfully. Distinguish the last check time from the actual observation period, and report retained older data or partial failures. Start the local server if needed and verify that `curl -s -o /dev/null -w "%{http_code}" http://localhost:8765/api/tools.json` prints `200`. Data-only changes need a page refresh, not a server restart.
 
-Report which tools were imported from Actions (with run links), which were updated locally, which needed no update, and any failures or stale sources. Keep downloaded data and backups out of git; inspect `git status --short` before finishing.
+Report:
+- Which tools were imported from Actions (with run links),
+- Which were updated locally and which needed no update,
+- Whether code/data were synced to GitHub Actions (with run links) and whether the live site was published (or is awaiting confirmation),
+- Any failures, partial updates or stale sources.
+
+Keep downloaded data and backups out of git; inspect `git status --short` before finishing.
 
 ## Static export
 
@@ -179,10 +217,15 @@ Only tools explicitly marked `visibility: public` enter the public export and pu
 
 - **Secrets**: create an environment named `Publish` under Settings → Environments and add two environment secrets: `SURGE_LOGIN` (the surge account email) and `SURGE_TOKEN` (printed by `npx --yes surge@0.44.5 token`).
 - **Data between runs**: `investdiy/*/data/` is kept in the Actions cache, not in git. The first run, or a run after the cache was evicted (7 days without a run), backfills from scratch and takes much longer. Local tools such as the freight tracker are not updated by this publication workflow. The freight tracker has a separate [SSE collection workflow](tools/global-track-container-freight.md#publication-times-and-scheduled-collection), with encrypted history artifacts and no publishing job. Local data folders still need independent backups.
-- **Seeding from local data**: to skip the backfill, upload local data to a draft release (drafts are visible only to collaborators and create no tag), run the workflow by hand with "seed" checked, then delete the release:
+- **Seeding from local data**: to skip the backfill after cache eviction, pack **only public tools' verified complete raw + output data directories** (never `investdiy/*/data` as a wildcard, which would include `visibility: local` tools such as plaintext SSE shipping data, and never overwrite fresher Actions raw caches with stale local raw files), upload to a draft release (drafts are visible only to collaborators and create no tag), run the workflow by hand with "seed" checked, then delete the release:
 
   ```bash
-  tar czf seed.tar.gz --exclude='*.tmp' investdiy/*/data
+  tar czf seed.tar.gz --exclude='*.tmp' \
+    investdiy/ashare_track_national_team_etf/data \
+    investdiy/cn_track_pboc_gold/data \
+    investdiy/company_profit/data \
+    investdiy/financial_calendar/data \
+    investdiy/us_track_macro/data
   gh release create seed-data seed.tar.gz --draft --title seed-data --notes "Seed data for the update workflow"
   gh workflow run update.yml -f seed=true
   gh release delete seed-data --yes        # after the run has saved the cache
