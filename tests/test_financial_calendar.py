@@ -59,10 +59,10 @@ class EarningsTests(unittest.TestCase):
         release = stamp("2026-11-02T01:00")
         next_period = stamp("2026-12-31")
         next_release = stamp("2027-02-26T08:00")
-        us = {"s": "NASDAQ:AAA", "d": ["Company Class A", release, period, next_release, next_period]}
-        us_b = {"s": "NASDAQ:AAB", "d": ["Company Class B", release, period, None, None]}
-        cn = {"s": "SSE:600000", "d": ["Bank", release, period, next_release, next_period]}
-        hk = {"s": "HKEX:10", "d": ["HK Corp", None, None, None, None]}
+        us = {"s": "NASDAQ:AAA", "d": ["Company Class A", release, period, next_release, next_period, 50e9]}
+        us_b = {"s": "NASDAQ:AAB", "d": ["Company Class B", release, period, None, None, 50e9]}
+        cn = {"s": "SSE:600000", "d": ["Bank", release, period, next_release, next_period, 20e9]}
+        hk = {"s": "HKEX:10", "d": ["HK Corp", None, None, None, None, 10e9]}
         lists = {"sp500": [us, us_b], "ndx": [us], "csi300": [cn], "hsi": [hk]}
         disclosures = [
             dict(SECUCODE="600000.SH", SECURITY_NAME_ABBR="银行", REPORT_DATE="2026-09-30",
@@ -82,3 +82,46 @@ class EarningsTests(unittest.TestCase):
         self.assertEqual((estimate["start"], estimate["status"]), ("2027-02-26", "expected"))
         self.assertEqual((appointment["start"], appointment["status"], appointment["agency"]),
                          ("2027-02-28", "scheduled", "Eastmoney"))
+
+    def test_same_day_earnings_sort_by_market_cap_descending(self):
+        def stamp(day):
+            return int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp())
+
+        period = stamp("2026-11-30")
+        release = stamp("2026-12-17T21:00")
+        hk_release = stamp("2026-12-17T10:00")
+        lists = {
+            "sp500": [
+                {"s": "NYSE:ACN", "d": ["Accenture plc", None, None, release, period, 150e9]},
+                {"s": "NASDAQ:MU", "d": ["Micron Technology, Inc.", None, None, release, period, 900e9]},
+                {"s": "NASDAQ:TIE2", "d": ["Zeta Corp", None, None, release, period, 150e9]},
+                {"s": "NASDAQ:DUALA", "d": ["Dual Corp Class A", None, None, release, period, 200e9]},
+                {"s": "NASDAQ:DUALB", "d": ["Dual Corp Class B", None, None, release, period, 200e9]},
+                {"s": "NYSE:NOMC", "d": ["Alpha No Cap", None, None, release, period, None]},
+            ],
+            "ndx": [{"s": "NASDAQ:MU", "d": ["Micron Technology, Inc.", None, None, release, period, 900e9]}],
+            "hsi": [{"s": "HKEX:700", "d": ["Tencent", None, None, hk_release, period, 380e9]}],
+            "csi300": [],
+        }
+        with patch.object(earnings, "constituents", side_effect=lists.__getitem__), \
+             patch.object(earnings, "appointments", return_value=[]), \
+             patch.object(earnings, "chinese_names", return_value={}):
+            snapshot = earnings.collect(date(2026, 12, 5), {})
+        titles = [event["title_en"] for event in snapshot["events"] if event["start"] == "2026-12-17"]
+        self.assertEqual(titles, [
+            "Micron Technology, Inc.",
+            "Tencent",
+            "Dual Corp",
+            "Accenture plc",
+            "Zeta Corp",
+            "Alpha No Cap",
+        ])
+
+    def test_constituents_requests_usd_market_cap(self):
+        reply = {"totalCount": 1, "data": [{"s": "HKEX:700", "d": ["Tencent", None, None, None, None, 380e9]}]}
+        with patch.object(earnings.net, "post") as post:
+            post.return_value.json.return_value = reply
+            earnings.constituents("hsi")
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["price_conversion"], {"to_currency": "USD"})
+        self.assertIn("market_cap_basic", payload["columns"])

@@ -17,7 +17,7 @@ The updater queries the full [S&P 500](https://www.tradingview.com/symbols/SPX/c
 
 [TradingView](https://www.tradingview.com/blog/en/earnings-dates-in-stock-screener-46267/) supplies the latest reported release and the next expected release when available. [Eastmoney](https://data.eastmoney.com/bbsj/) supplies A-share disclosure appointments and actual release dates. An actual release takes precedence over an appointment for the same listing and fiscal period. Tencent Finance supplies Chinese display names when available.
 
-Reports appear on the listing market’s local calendar day. The fiscal period end month appears separately in the detail dialog. An estimated or scheduled date can move. Passing that date does not automatically mark a report as published. A constituent without a known date in the displayed months has no calendar entry.
+Reports appear on the listing market’s local calendar day. When multiple companies report on the same day, they are ordered from highest to lowest market capitalization (converted to US dollars by TradingView, with ties and missing values sorted by English name). The fiscal period end month appears separately in the detail dialog. An estimated or scheduled date can move. Passing that date does not automatically mark a report as published. A constituent without a known date in the displayed months has no calendar entry.
 
 ### NVIDIA and Jensen Huang
 

@@ -28,8 +28,9 @@ def constituents(index):
     query = {
         "symbols": {"groups": [{"type": "index", "values": [group]}]},
         "options": {"lang": "en"},
+        "price_conversion": {"to_currency": "USD"},
         "columns": ["description", "earnings_release_date", "earnings_release_calendar_date",
-                    "earnings_release_next_date", "earnings_release_next_calendar_date"],
+                    "earnings_release_next_date", "earnings_release_next_calendar_date", "market_cap_basic"],
         "range": [0, 2000],
     }
     result = net.post(f"https://scanner.tradingview.com/{market}/scan", json=query).json()
@@ -114,11 +115,13 @@ def collect(today, previous):
             zone = ZoneInfo(INDICES[index][2])
             for row in rows:
                 symbol = row["s"]
-                name, actual, actual_period, estimate, next_period = row["d"]
+                name, actual, actual_period, estimate, next_period, market_cap = row["d"]
                 if symbol in members:
                     members[symbol]["indices"].append(index)
+                    if members[symbol]["market_cap"] is None and market_cap is not None:
+                        members[symbol]["market_cap"] = market_cap
                     continue
-                members[symbol] = {"name": name or symbol, "indices": [index]}
+                members[symbol] = {"name": name or symbol, "indices": [index], "market_cap": market_cap}
                 record(symbol, calendar_day(actual_period, timezone.utc), calendar_day(actual, zone), "reported", "TradingView")
                 record(symbol, calendar_day(next_period, timezone.utc), calendar_day(estimate, zone), "expected", "TradingView")
     mainland = sorted(s for s, m in members.items() if "csi300" in m["indices"])
@@ -154,13 +157,15 @@ def collect(today, previous):
         url = (f"https://data.eastmoney.com/bbsj/stock/{ticker}.html" if report["agency"] == "Eastmoney"
                else f"https://www.tradingview.com/symbols/{market}-{ticker}/financials-earnings/")
         indices = list(dict.fromkeys(i for s in symbols for i in members[s]["indices"]))
+        caps = [members[s]["market_cap"] for s in symbols if members[s]["market_cap"] is not None]
+        market_cap = max(caps) if caps else None
         event = {**report, "series": "earnings", "end": day, "title_en": name, "title_zh": names.get(primary, name),
                  "symbols": symbols, "indices": indices, "url": url}
         if len(symbols) > 1 and report["status"] == "reported":
             event["reported_by"] = {s: r["agency"] for s, r in listings.items() if r["status"] == "reported"}
-        events.append(event)
-    return {"as_of": today.isoformat(), "counts": counts,
-            "events": sorted(events, key=lambda r: (r["start"], r["title_en"]))}
+        events.append((market_cap, event))
+    events.sort(key=lambda item: (item[1]["start"], item[0] is None, -(item[0] or 0), item[1]["title_en"]))
+    return {"as_of": today.isoformat(), "counts": counts, "events": [event for _, event in events]}
 
 
 def run():
