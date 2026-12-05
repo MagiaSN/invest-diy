@@ -39,6 +39,7 @@ on:
           - company-profit
           - us-track-macro
           - financial-calendar
+          - global-track-wafer-fab
         default: all
       publish:
         description: "Publish to surge.sh"

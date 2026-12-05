@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="page.title">全球晶圆厂数据跟踪</title>
+  <link rel="stylesheet" href="/static/base.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="topbar-home" href="/" data-i18n="common.home"></a>
+    <span class="topbar-sep">/</span>
+    <span class="topbar-title" data-i18n="page.title"></span>
+    <span class="topbar-right" id="asof-label" data-i18n="common.loading"></span>
+  </div>
+  <nav class="secnav" data-i18n-aria-label="nav.label"><div class="secnav-in" id="secnav"></div></nav>
+</header>
+
+<main class="page">
+  <section class="intro" id="overview" data-nav="nav.overview">
+    <p class="eyebrow" data-i18n="eyebrow"></p>
+    <h1 class="page-title" data-i18n="page.title"></h1>
+    <p class="lede" data-i18n="intro"></p>
+    <p id="stale-notice" class="stale" hidden></p>
+    <div class="kpis" id="kpis" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="map-section" data-nav="nav.map">
+    <div class="card-head">
+      <h2 data-i18n="map.title"></h2>
+      <div class="card-tools">
+        <span id="fab-count" class="unit" aria-live="polite"></span>
+        <button type="button" id="reset-filters" class="btn-ghost" hidden data-i18n="filter.reset"></button>
+      </div>
+    </div>
+    <p class="note" data-i18n="map.note"></p>
+
+    <div class="fab-filters">
+      <label class="filter-search">
+        <span data-i18n="filter.search"></span>
+        <input type="search" id="f-search" autocomplete="off" data-i18n-aria-label="filter.search">
+      </label>
+      <label>
+        <span data-i18n="filter.segment"></span>
+        <select id="f-segment"></select>
+      </label>
+      <label>
+        <span data-i18n="filter.company"></span>
+        <select id="f-company"></select>
+      </label>
+      <label>
+        <span data-i18n="filter.region"></span>
+        <select id="f-region"></select>
+      </label>
+      <label>
+        <span data-i18n="filter.status"></span>
+        <select id="f-status"></select>
+      </label>
+      <label>
+        <span data-i18n="filter.litho"></span>
+        <select id="f-litho"></select>
+      </label>
+    </div>
+
+    <div class="map-toolbar">
+      <div class="map-presets">
+        <span class="toolbar-label" data-i18n="map.regionPreset"></span>
+        <div class="seg" id="region-presets" role="group"></div>
+      </div>
+      <div class="map-controls">
+        <div class="seg" id="color-mode" role="group"></div>
+        <label class="toggle-check">
+          <input type="checkbox" id="map-labels">
+          <span data-i18n="map.labels"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="fab-layout">
+      <div class="fab-map-stage">
+        <div id="fab-map" class="fab-map-box"></div>
+        <div class="map-hud" role="group" data-i18n-aria-label="map.zoomControls">
+          <button type="button" id="map-in" data-i18n-title="map.zoomIn" data-i18n-aria-label="map.zoomIn">+</button>
+          <span id="map-zoom-level" class="map-zoom-level" aria-live="polite">1.0×</span>
+          <button type="button" id="map-out" data-i18n-title="map.zoomOut" data-i18n-aria-label="map.zoomOut">−</button>
+          <button type="button" id="map-reset" data-i18n-title="map.reset" data-i18n-aria-label="map.reset">↺</button>
+        </div>
+        <div class="map-hint" data-i18n="map.hint"></div>
+      </div>
+      <aside id="fab-detail" class="fab-detail" aria-live="polite"></aside>
+    </div>
+
+    <div class="map-legends">
+      <div class="legend" id="map-color-legend"></div>
+      <div class="size-legend" id="map-size-legend"></div>
+    </div>
+    <p class="note" data-i18n="map.sizeNote"></p>
+  </section>
+
+  <section class="grid2" id="breakdown" data-nav="nav.breakdown">
+    <div class="card" id="region-card">
+      <div class="card-head">
+        <h2 data-i18n="breakdown.regionTitle"></h2>
+        <div class="seg" id="region-scope" role="group"></div>
+      </div>
+      <p class="note" data-i18n="breakdown.regionNote"></p>
+      <div class="legend" id="region-legend"></div>
+      <div class="chart" id="region-chart"></div>
+    </div>
+
+    <div class="card" id="company-card">
+      <div class="card-head">
+        <h2 data-i18n="breakdown.companyTitle"></h2>
+        <span class="unit" data-i18n="breakdown.companyUnit"></span>
+      </div>
+      <p class="note" data-i18n="breakdown.companyNote"></p>
+      <div class="legend" id="company-legend"></div>
+      <div class="chart" id="company-chart"></div>
+    </div>
+  </section>
+
+  <section class="card" id="directory" data-nav="nav.directory">
+    <div class="card-head">
+      <h2 data-i18n="table.title"></h2>
+      <div class="card-tools">
+        <span class="dl" data-files="fabs by_region by_company summary"></span>
+      </div>
+    </div>
+    <p class="note" data-i18n="table.note"></p>
+    <div class="tablebox fab-table-wrap">
+      <table class="table fab-table">
+        <thead>
+          <tr id="fab-thead"></tr>
+        </thead>
+        <tbody id="fab-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="about" data-nav="nav.about">
+    <h2 data-i18n="about.title"></h2>
+    <ol class="method">
+      <li data-i18n="about.scope"></li>
+      <li data-i18n="about.exclusions"></li>
+      <li data-i18n="about.capacity"></li>
+      <li data-i18n="about.sources"></li>
+      <li data-i18n="about.limits"></li>
+    </ol>
+    <p class="note">
+      <a href="https://www.tsmc.com/english/dedicatedFoundry/manufacturing/fab_locations" target="_blank" rel="noopener">TSMC</a> ·
+      <a href="https://semiconductor.samsung.com/about-us/manufacturing-sites/" target="_blank" rel="noopener">Samsung</a> ·
+      <a href="https://www.intel.com/content/www/us/en/corporate/usa-chipmaking/arizona.html" target="_blank" rel="noopener">Intel</a> ·
+      <a href="https://www.skhynix.com/eng/about/globalNetwork.do" target="_blank" rel="noopener">SK hynix</a> ·
+      <a href="https://www.micron.com/about/our-company/global-footprint" target="_blank" rel="noopener">Micron</a> ·
+      <a href="https://www.kioxia.com/en-jp/business/manufacturing/yokkaichi.html" target="_blank" rel="noopener">Kioxia</a> ·
+      <a href="https://www.rapidus.inc/en/company/iim/" target="_blank" rel="noopener">Rapidus</a> ·
+      <a href="https://www.smics.com/en/site/company_fab" target="_blank" rel="noopener">SMIC</a> ·
+      <a href="https://en.wikipedia.org/wiki/List_of_semiconductor_fabrication_plants" target="_blank" rel="noopener">Wikipedia</a>
+    </p>
+  </section>
+</main>
+
+<script src="/static/vendor/d3.v7.9.0.min.js"></script>
+<script src="/static/i18n.js"></script>
+<script src="/static/site.js"></script>
+<script src="/static/kit.js"></script>
+<script src="strings.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

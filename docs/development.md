@@ -96,6 +96,7 @@ Current coverage:
 | `company-profit` | `public` | `update.yml` → `site` artifact (metal prices and FX snapshot) | Yes |
 | `us-track-macro` | `public` | `update.yml` → `site` artifact (monthly US macro + daily Cleveland Fed nowcasts) | Yes |
 | `financial-calendar` | `public` | `update.yml` → `site` artifact (daily macro schedules and constituent earnings) | Yes |
+| `global-track-wafer-fab` | `public` | `update.yml` → `site` artifact (curated advanced-node wafer fab catalog) | Yes |
 | `pe-calculator` | `public` | Browser-only; no data update needed | Page only |
 | `global-track-container-freight` | `local` | `sse-update.yml` → `sse-history-encrypted` artifact via the sync command | **No** (separate encrypted workflow only) |
 | `cn-track-battery-schedule` | `local` | Local update command (TD market estimates and reviewed CATL reports) | No |
@@ -154,7 +155,7 @@ Skip tools without an update command (`pe-calculator`). Do not refetch Actions-c
 Data directories (`investdiy/*/data/` and `investdiy/dist/`) are git-ignored and **must never be committed**. Local-only tools (`visibility: local`, including `global-track-container-freight`, `cn-track-battery-schedule`, `global-track-gold` and `global-track-copper`) **must never enter `update.yml`, public exports or plaintext seed archives**; shipping's cloud history is managed exclusively by `sse-update.yml`.
 
 1. **Push unpushed code changes (if any):** inspect `git status --short` and `git log origin/<branch>..HEAD --oneline`. Confirm no data files or backups are staged, then push commits on the default branch (`git push origin main`) so GitHub Actions runs the latest code.
-2. **Refresh public tools on GitHub Actions (default path):** dispatch `update.yml` on the default branch with the narrowest applicable `refresh_scope` (`financial-calendar`, `company-profit`, `us-track-macro`, `ashare-track-national-team-etf`, or `all`) and `seed=false`. Set `-f publish=true` if Step 4 is already explicitly approved, or `-f publish=false` when waiting for publication confirmation:
+2. **Refresh public tools on GitHub Actions (default path):** dispatch `update.yml` on the default branch with the narrowest applicable `refresh_scope` (`financial-calendar`, `company-profit`, `us-track-macro`, `ashare-track-national-team-etf`, `global-track-wafer-fab`, or `all`) and `seed=false`. Set `-f publish=true` if Step 4 is already explicitly approved, or `-f publish=false` when waiting for publication confirmation:
 
    ```bash
    gh workflow run update.yml --repo MagiaSN/invest-diy --ref main -f refresh_scope=SCOPE -f publish=false
@@ -203,7 +204,7 @@ cd investdiy/dist && python3 -m http.server           # preview
 
 ## Scheduled updates
 
-Only tools explicitly marked `visibility: public` enter the public export and publication workflow. Missing visibility defaults to local. ETF, China PBoC gold reserves, US macroeconomic data, the financial calendar, the PE calculator and company-profit are public; global gold, copper and the SSE shipping tracker are local. Browser-only tools without an update command skip data refresh and freshness checks. The shipping tracker's [separate collection workflow](tools/global-track-container-freight.md#publication-times-and-scheduled-collection) runs at 09:37, 13:37, 15:37, 17:37 and 20:37 Beijing time, saves encrypted history, and does not publish pages to Surge.
+Only tools explicitly marked `visibility: public` enter the public export and publication workflow. Missing visibility defaults to local. ETF, China PBoC gold reserves, US macroeconomic data, the financial calendar, the global wafer fab tracker, the PE calculator and company-profit are public; global gold, copper, China lithium battery schedules and the SSE shipping tracker are local. Browser-only tools without an update command skip data refresh and freshness checks. The shipping tracker's [separate collection workflow](tools/global-track-container-freight.md#publication-times-and-scheduled-collection) runs at 09:37, 13:37, 15:37, 17:37 and 20:37 Beijing time, saves encrypted history, and does not publish pages to Surge.
 
 `.github/workflows/update.yml` runs tools due for refresh, checks every public tool's data dates and exports the site; `publish` then publishes that export to `invest-diy.surge.sh`. Only `publish` can read the surge secrets.
 
@@ -212,7 +213,7 @@ Only tools explicitly marked `visibility: public` enter the public export and pu
 - **Company profit**: 09:17 and 16:17 Monday–Friday (Beijing time) refresh all four metal quotes and FX, then publish. These slots do not refetch up-to-date ETF or PBoC gold with complete cached outputs; company-profit uses its cache on their slots. Its historical baseline bootstraps from a checksum-pinned public release asset, so CI needs no private research checkout.
 - **US macro**: 09:43 every day (Beijing time; `43 1 * * *` UTC) refreshes the headline and inflation variant series from FRED, BLS and BEA along with daily Cleveland Fed inflation nowcasts, then publishes. Other slots reuse cached output unless either CSV is missing. Each indicator retains its own observation month; the daily run captures both Cleveland Fed nowcast updates and newly published monthly releases.
 - **Financial calendar** runs daily at 08:33 Beijing time (`33 0 * * *` UTC). It collects US economic release and meeting dates and company earnings. Other slots reuse the two cached snapshots or rebuild them if either is missing or their update dates differ.
-- **Manual and bootstrap**: "Run workflow" defaults to refreshing all public data tools; choose `ashare-track-national-team-etf`, `company-profit`, `us-track-macro` or `financial-calendar` as the refresh scope to refresh only the selected tool while reusing other tools’ valid cached outputs. Publication can be disabled independently. Missing data is rebuilt on any run, including after cache eviction. Otherwise, gold uses cached output on ETF runs.
+- **Manual and bootstrap**: "Run workflow" defaults to refreshing all public data tools; choose `ashare-track-national-team-etf`, `company-profit`, `us-track-macro`, `financial-calendar` or `global-track-wafer-fab` as the refresh scope to refresh only the selected tool while reusing other tools’ valid cached outputs. Publication can be disabled independently. Missing data is rebuilt on any run, including after cache eviction. Otherwise, gold uses cached output on ETF runs.
 
 
 - **Secrets**: create an environment named `Publish` under Settings → Environments and add two environment secrets: `SURGE_LOGIN` (the surge account email) and `SURGE_TOKEN` (printed by `npx --yes surge@0.44.5 token`).

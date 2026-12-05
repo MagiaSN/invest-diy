@@ -21,6 +21,7 @@ Live snapshot: <https://invest-diy.surge.sh/>
 | [Global Shipping Index Tracker](docs/tools/global-track-container-freight.md) | Local only ([why](docs/tools/global-track-container-freight.md#why-this-tool-is-not-published)) | Tracks all 24 SSE shipping index sections and their components, including container, bulk, tanker, schedule reliability, trade and crew data, with latest periods, units and source update status. |
 | [Global Gold Tracker](docs/tools/global-track-gold.md) | Local only | Compares estimated global gold value with US federal debt, tracks monthly gold/oil and gold/silver ratios, charts annual gold demand by sector, and compares holdings and reserve ratios for 18 major economies. |
 | [Global Copper Market Tracker](docs/tools/global-track-copper.md) | Local only | Compares COMEX, LME and SHFE copper prices, stocks and premiums; charts annual global supply and demand; maps copper mines with dated status, ownership and reported output. |
+| [Global Wafer Fab Tracker](docs/tools/global-track-wafer-fab.md) | Public | Maps major global advanced-node 300mm wafer fabs across leading-edge logic (≤7nm), DRAM/HBM and 3D NAND with process nodes, lithography, wafer capacity basis, status and regional/manufacturer breakdowns. |
 | [US Macroeconomic Tracker](docs/tools/us-track-macro.md) | Public | Tracks monthly CPI, final-demand PPI, PCE prices, unemployment, nonfarm payrolls and job gains, and the effective federal funds rate, with daily Cleveland Fed inflation nowcasts overlaid on CPI and PCE charts, independent chart ranges and CSV downloads. |
 
 ## Features
@@ -61,7 +62,7 @@ invest-diy/
 
 - [Architecture](docs/architecture.md): server, tool discovery, front-end kit, static export
 - [Development guide](docs/development.md): setup, conventions, adding a tool, static export
-- Tools: [Global Gold Tracker](docs/tools/global-track-gold.md), [A-Share National Team ETF Tracker](docs/tools/ashare-track-national-team-etf.md), [China PBoC Gold Reserves Tracker](docs/tools/cn-track-pboc-gold.md), [Global Shipping Index Tracker](docs/tools/global-track-container-freight.md), [Global Copper Market Tracker](docs/tools/global-track-copper.md), [PE Valuation Calculator](docs/tools/pe-calculator.md), [Company Earnings Forecast](docs/tools/company-profit.md)
+- Tools: [Global Gold Tracker](docs/tools/global-track-gold.md), [A-Share National Team ETF Tracker](docs/tools/ashare-track-national-team-etf.md), [China PBoC Gold Reserves Tracker](docs/tools/cn-track-pboc-gold.md), [Global Shipping Index Tracker](docs/tools/global-track-container-freight.md), [Global Copper Market Tracker](docs/tools/global-track-copper.md), [Global Wafer Fab Tracker](docs/tools/global-track-wafer-fab.md), [PE Valuation Calculator](docs/tools/pe-calculator.md), [Company Earnings Forecast](docs/tools/company-profit.md)
 
 ## Contributing
 

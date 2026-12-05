@@ -12,6 +12,7 @@ REQUIRED_OUTPUTS = {
     "cn-track-pboc-gold": ("kpi.csv", "monthly.csv", "annual.csv", "phases.csv"),
     "company-profit": ("history.json", "history.js", "cmoc-history.js", "cnooc-history.js", "catl-history.js", "company-profit.html", "market-status.csv"),
     "us-track-macro": ("monthly.csv", "nowcast.csv"),
+    "global-track-wafer-fab": ("fabs.csv", "by_region.csv", "by_company.csv", "summary.csv"),
 }
 
 
@@ -30,6 +31,9 @@ def due_for_refresh(tool, meta: dict, *, event: str, schedule: str, today: date,
     manual = event == "workflow_dispatch"
     if (manual and refresh_scope in ("all", tool.slug)) or not asof or not all(
             (tool.data / name).exists() for name in REQUIRED_OUTPUTS.get(tool.slug, ())):
+        return True
+    if tool.slug == "global-track-wafer-fab":
+        # Curated local catalog builds deterministically offline in milliseconds; always rebuild so catalog edits ship cleanly.
         return True
     if tool.slug == "financial-calendar":
         # Failed runs also save their cache. Rebuild a mixed pair before the next export.

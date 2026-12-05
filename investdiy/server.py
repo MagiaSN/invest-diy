@@ -36,6 +36,7 @@ HOME_TOOLS = [
     "global-track-container-freight",
     "global-track-copper",
     "global-track-gold",
+    "global-track-wafer-fab",
     "cn-track-battery-schedule",
 ]
 
