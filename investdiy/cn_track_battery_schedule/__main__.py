@@ -12,7 +12,16 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from ..common import csvio, net
-from .sources import CATL_FOLLOWUPS, CATL_REPORTS, CITI_A_REPORT, MARKET_REPORTS, SINA_TD, TD_FEED, Report
+from .actuals import collect_actuals
+from .sources import (
+    CATL_FOLLOWUPS,
+    CATL_REPORTS,
+    CITI_A_REPORT,
+    MARKET_REPORTS,
+    SINA_TD_PREFIXES,
+    TD_FEED,
+    Report,
+)
 
 OUTPUT = Path(__file__).parent / "data/out/monthly.csv"
 FIELDS = ["month", "series", "gwh", "attribution", "qualifier", "previous_plan_gwh", "as_of", "source", "url",
@@ -164,7 +173,7 @@ def recent_market_reports():
             title = re.search(r"(20\d\d)年(1[0-2]|[1-9])月中国电池排产", item["title"])
             if title:
                 url = item["url"].replace("http://", "https://", 1)
-                if not url.startswith(SINA_TD):
+                if not url.startswith(SINA_TD_PREFIXES):
                     raise ValueError(f"Unexpected TD article URL {url}")
                 published = datetime.fromtimestamp(int(item["ctime"]), timezone(timedelta(hours=8))).date()
                 reports.append(Report(f"{title[1]}-{int(title[2]):02d}", published.isoformat(), "td", url))
@@ -179,19 +188,28 @@ def update():
     reports = defaultdict(list)
     for report in dict.fromkeys((*MARKET_REPORTS, *CATL_REPORTS, CITI_A_REPORT, *recent_market_reports())):
         reports[report.url].append(report)
-    urls = [*reports, *(r.url for r in CATL_FOLLOWUPS)]
     history = {}
     for row in csvio.read_rows(OUTPUT):
         row.setdefault("attribution", "named" if row["series"] == "catl" else "")
         history[row["series"], row["month"], row["attribution"]] = row
+    pending_followups = [
+        r for r in CATL_FOLLOWUPS
+        if history.get(("catl", r.month, "named"), {}).get("followup_url") != r.url
+        or history.get(("catl", r.month, "named"), {}).get("followup_as_of") != r.published
+    ]
+    urls = [*reports, *(r.url for r in pending_followups)]
     with ThreadPoolExecutor(max_workers=5) as pool:
         list(pool.map(net.ensure_resolvable, sorted({urlsplit(url).hostname for url in urls})))
         for rows in pool.map(fetch_rows, reports.values()):
             for row in rows:
                 key = row["series"], row["month"], row["attribution"]
-                if key not in history or row["as_of"] >= history[key]["as_of"]:
+                prev = history.get(key)
+                if key not in history or row["as_of"] >= prev["as_of"]:
+                    if prev and prev.get("followup_url") and prev.get("followup_as_of", "") >= row["as_of"]:
+                        for fk in ("followup_kind", "followup_mom_pct", "followup_as_of", "followup_url"):
+                            row.setdefault(fk, prev.get(fk, ""))
                     history[key] = row
-        for report, body in zip(CATL_FOLLOWUPS, pool.map(report_body, [r.url for r in CATL_FOLLOWUPS])):
+        for report, body in zip(pending_followups, pool.map(report_body, [r.url for r in pending_followups])):
             fields = followup_fields(report, body)
             row = history["catl", report.month, "named"]
             if report.published >= row["as_of"]:
@@ -205,6 +223,7 @@ def update():
     for series in ("mainland", "catl"):
         months = sorted({r["month"] for r in rows if r["series"] == series})
         print(f"{series}: {len(months)} reported months, {months[0]} to {months[-1]}")
+    collect_actuals()
 
 
 if __name__ == "__main__":
