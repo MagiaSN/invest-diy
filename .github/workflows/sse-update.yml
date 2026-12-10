@@ -1,5 +1,8 @@
 # Scheduled collection requires the repository opt-in and encryption secret.
 # This local tool must never enter the public export or Surge deployment workflow.
+# Local scheduled tasks run at 09:37/13:37/15:37/17:37/20:37 Beijing time, upload an encrypted
+# fallback snapshot (`sse-history-snapshot` draft release) and set `LOCAL_SSE_UPDATE_STATE`.
+# These GitHub Actions schedules run 60 minutes later and skip when the local host already succeeded.
 name: Collect shipping indices (SSE + PDCI)
 
 on:
@@ -10,11 +13,14 @@ on:
         type: boolean
         default: false
   schedule:
-    # UTC; Beijing 09:37/13:37 catch delayed public components from the prior release.
-    # 15:37/17:37/20:37 follow afternoon releases. Run daily, including weekends.
-    # Include weekly PDCI (normally released Friday); later runs retry delayed data.
-    # PDCI uses Panasia first and Xinhua on failure, sharing this encrypted history.
-    - cron: "37 1,5,7,9,12 * * *"
+    # UTC, delayed 60 minutes after local Beijing runs (09:37/13:37/15:37/17:37/20:37)
+    # -> 10:37/14:37/16:37/18:37/21:37 Beijing daily, including weekends.
+    # Each slot uses its own cron line so the local-completion marker matches 1-to-1.
+    - cron: "37 2 * * *"
+    - cron: "37 6 * * *"
+    - cron: "37 8 * * *"
+    - cron: "37 10 * * *"
+    - cron: "37 13 * * *"
 
 permissions:
   contents: read
@@ -25,9 +31,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  collect:
+  check:
     if: vars.SSE_COLLECTION_ENABLED == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_run: ${{ steps.gate.outputs.should_run }}
+      slot: ${{ steps.gate.outputs.slot }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check local completion marker
+        id: gate
+        env:
+          COLLECTION_EVENT: ${{ github.event_name }}
+          COLLECTION_CRON: ${{ github.event.schedule }}
+          LOCAL_SSE_UPDATE_STATE: ${{ vars.LOCAL_SSE_UPDATE_STATE }}
+        run: |
+          python3 -m investdiy.common.routine_update check-marker \
+            --group sse \
+            --event "$COLLECTION_EVENT" \
+            --schedule "$COLLECTION_CRON" \
+            --state-json "$LOCAL_SSE_UPDATE_STATE"
+
+  collect:
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.should_run == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # read the collaborator-only encrypted sse-history-snapshot draft release
+      actions: read
     timeout-minutes: 20
     env:
       DATA_DIR: investdiy/global_track_container_freight/data
@@ -72,8 +105,6 @@ jobs:
       - name: Restore latest encrypted history from this workflow and branch
         id: restore
         uses: actions/github-script@v7
-        env:
-          INITIALIZE: ${{ inputs.initialize || false }}
         with:
           script: |
             const fs = require('fs');
@@ -93,11 +124,8 @@ jobs:
               break;
             }
             if (!saved) {
-              if (process.env.INITIALIZE !== 'true') {
-                throw new Error('No history found. Use initialize only for a deliberate fresh start; recover expired history from a backup.');
-              }
-              core.notice('Starting a new history from public SSE periods and PDCI history.');
               core.setOutput('found', 'false');
+              core.setOutput('created_at', '');
               return;
             }
             core.notice(`Restoring encrypted history artifact ${saved.id} from run ${saved.workflow_run.id}.`);
@@ -106,6 +134,7 @@ jobs:
             });
             fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'sse-history.zip'), Buffer.from(download.data));
             core.setOutput('found', 'true');
+            core.setOutput('created_at', saved.created_at);
 
       - name: Decrypt saved history
         if: steps.restore.outputs.found == 'true'
@@ -124,6 +153,29 @@ jobs:
             --output "$RUNNER_TEMP/sse-history.tar.gz" --decrypt "$RUNNER_TEMP/sse-history.gpg"
           mkdir -p "$DATA_DIR"
           tar xzf "$RUNNER_TEMP/sse-history.tar.gz" --directory "$DATA_DIR"
+
+      - name: Restore newer encrypted fallback snapshot
+        id: restore_snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SSE_DATA_PASSPHRASE: ${{ secrets.SSE_DATA_PASSPHRASE }}
+          ARTIFACT_CREATED_AT: ${{ steps.restore.outputs.created_at }}
+        run: |
+          python -m investdiy.common.routine_update snapshot-restore \
+            --group sse \
+            --repo "$GITHUB_REPOSITORY" \
+            --existing-created-at "$ARTIFACT_CREATED_AT"
+
+      - name: Ensure history exists
+        if: ${{ steps.restore.outputs.found != 'true' && steps.restore_snapshot.outputs.restored != 'true' }}
+        env:
+          INITIALIZE: ${{ inputs.initialize || false }}
+        run: |
+          if [ "$INITIALIZE" != "true" ]; then
+            echo "::error::No history found. Use initialize only for a deliberate fresh start; recover expired history from a backup."
+            exit 1
+          fi
+          echo "::notice::Starting a new history from public SSE periods and PDCI history."
 
       - name: Fetch SSE and PDCI and check every source
         id: collect

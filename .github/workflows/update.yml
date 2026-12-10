@@ -1,33 +1,35 @@
-# Routine update in two jobs run one after the other:
-#   update   fetch tools due for an update, check dates and export the static site (uploaded as an artifact)
+# Routine update in three jobs run one after the other:
+#   check    skip scheduled slots already completed and published by the local scheduler
+#   update   fetch tools due for an update, check dates, sync fallback snapshot and export the static site
 #   publish  publish that export to surge.sh
 #
-# Data is not committed, so investdiy/*/data/ is carried between runs in the Actions cache.
-# The first run (or a run after the cache was evicted) backfills everything from scratch and takes longer,
-# unless it is started by hand with "seed": the data then comes from a local copy uploaded as seed.tar.gz to
-# the draft release seed-data (drafts are visible only to collaborators; see docs/development.md).
+# Local scheduled tasks run at the primary Beijing times, publish to Surge, upload a collaborator-only
+# fallback snapshot (draft release `public-data-snapshot`) and record the completed slot in the
+# repository variable `LOCAL_UPDATE_STATE`. These GitHub Actions schedules run 60 minutes later and
+# act as an automatic fallback whenever the local host did not complete a slot.
 #
 # The publish job reads its secrets from the Publish environment: SURGE_LOGIN (surge account email),
-# SURGE_TOKEN (from `npx surge@0.44.5 token`). The update job has no access to them.
+# SURGE_TOKEN (from `npx surge@0.44.5 token`). The check and update jobs have no access to them.
 
 name: Update data and publish
 
 on:
   schedule:
-    # cron is in UTC (Beijing = UTC+8); odd minutes because GitHub delays runs queued on the hour or half hour.
-    # 15:47 UTC = 23:47 Beijing, Mon-Fri: preliminary ETF units.
-    - cron: "47 15 * * 1-5"
-    # 01:37 UTC = 09:37 Beijing, Tue-Sat: final units for day T, published on the morning of T+1 (the latest day is always refetched)
-    - cron: "37 1 * * 2-6"
-    # Gold releases: 23:53 Beijing on the 7th, conditional retries on the 8th-10th, revision check on the 15th.
-    - cron: "53 15 7-10,15 * *"
-    # Company profit metal prices and FX: 09:17 and 16:17 Beijing, Mon-Fri.
-    - cron: "17 1 * * 1-5"
-    - cron: "17 8 * * 1-5"
-    # US macro: 09:43 Beijing every day for Cleveland Fed inflation nowcasts and newly released monthly data.
-    - cron: "43 1 * * *"
-    # Financial calendar: 08:33 Beijing every day, including weekends.
-    - cron: "33 0 * * *"
+    # cron is in UTC (Beijing = UTC+8), delayed 60 minutes after the local schedule so GitHub Actions
+    # only runs when the local host did not complete that slot. Odd minutes avoid top-of-hour delays.
+    # 16:47 UTC = 00:47 Beijing (Tue-Sat): fallback for 23:47 Mon-Fri preliminary ETF units.
+    - cron: "47 16 * * 1-5"
+    # 02:37 UTC = 10:37 Beijing (Tue-Sat): fallback for 09:37 final ETF units for day T (published T+1 morning).
+    - cron: "37 2 * * 2-6"
+    # 16:53 UTC on 7-10,15 = 00:53 Beijing (8-11,16): fallback for 23:53 PBoC gold releases, retries and revision check.
+    - cron: "53 16 7-10,15 * *"
+    # 02:17 and 09:17 UTC = 10:17 and 17:17 Beijing (Mon-Fri): fallback for 09:17 and 16:17 company profit quotes/FX.
+    - cron: "17 2 * * 1-5"
+    - cron: "17 9 * * 1-5"
+    # 02:43 UTC = 10:43 Beijing (daily): fallback for 09:43 US macro and Cleveland Fed inflation nowcasts.
+    - cron: "43 2 * * *"
+    # 01:33 UTC = 09:33 Beijing (daily): fallback for 08:33 financial calendar.
+    - cron: "33 1 * * *"
   workflow_dispatch:
     inputs:
       refresh_scope:
@@ -46,7 +48,7 @@ on:
         type: boolean
         default: true
       seed:
-        description: "Start from the seed-data draft release instead of the cache"
+        description: "Start from the seed-data draft release instead of cache/snapshot"
         type: boolean
         default: false
 
@@ -63,8 +65,31 @@ env:
   MAX_STALE_DAYS: "10"  # longer than the Spring Festival and National Day closures; a TOOL dict can override it (max_stale_days)
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_run: ${{ steps.gate.outputs.should_run }}
+      slot: ${{ steps.gate.outputs.slot }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check local completion marker
+        id: gate
+        env:
+          UPDATE_EVENT: ${{ github.event_name }}
+          UPDATE_SCHEDULE: ${{ github.event.schedule }}
+          LOCAL_UPDATE_STATE: ${{ vars.LOCAL_UPDATE_STATE }}
+        run: |
+          python3 -m investdiy.common.routine_update check-marker \
+            --group public \
+            --event "$UPDATE_EVENT" \
+            --schedule "$UPDATE_SCHEDULE" \
+            --state-json "$LOCAL_UPDATE_STATE"
+
   seed:
-    if: inputs.seed
+    needs: check
+    if: ${{ !cancelled() && needs.check.outputs.should_run == 'true' && inputs.seed }}
     runs-on: ubuntu-latest
     permissions:
       contents: write   # draft releases are only visible with write access
@@ -80,9 +105,11 @@ jobs:
           retention-days: 1
 
   update:
-    needs: seed
-    if: ${{ !cancelled() && needs.seed.result != 'failure' }}
+    needs: [check, seed]
+    if: ${{ !cancelled() && needs.check.outputs.should_run == 'true' && needs.seed.result != 'failure' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # read and update the collaborator-only public-data-snapshot draft release
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
@@ -102,6 +129,16 @@ jobs:
           key: data-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: data-
 
+      - name: Restore newer fallback snapshot
+        if: ${{ !inputs.seed }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m investdiy.common.routine_update snapshot-restore \
+            --group public \
+            --repo "$GITHUB_REPOSITORY" \
+            --mode actions
+
       - if: inputs.seed
         uses: actions/download-artifact@v4
         with:
@@ -118,35 +155,19 @@ jobs:
           UPDATE_SCHEDULE: ${{ github.event.schedule }}
           REFRESH_SCOPE: ${{ inputs.refresh_scope || 'all' }}
         run: |
-          python - <<'EOF'
-          import os, shlex, subprocess, sys
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
-          from investdiy.registry import discover
-          from investdiy.common.update_schedule import due_for_refresh
-          today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
-          failed = []
-          for tool, meta in discover(public_only=True).values():
-              if not tool.update:
-                  print(f"{tool.slug}: browser-only tool; no data update needed", flush=True)
-                  continue
-              asof = tool.asof(meta)
-              due = due_for_refresh(tool, meta, event=os.environ["UPDATE_EVENT"],
-                                    schedule=os.environ.get("UPDATE_SCHEDULE", ""), today=today,
-                                    refresh_scope=os.environ["REFRESH_SCOPE"])
-              if not due:
-                  print(f"{tool.slug}: cached through {asof}; no fetch due", flush=True)
-                  continue
-              cmd = [sys.executable, *shlex.split(tool.update)[1:]]
-              print(f"::group::{tool.slug}", flush=True)
-              if subprocess.run(cmd).returncode != 0:
-                  failed.append(tool.slug)
-              print("::endgroup::", flush=True)
-          if failed:
-              sys.exit(f"update failed: {', '.join(failed)}")
-          EOF
+          python -m investdiy.common.routine_update update-public \
+            --event "$UPDATE_EVENT" \
+            --schedule "$UPDATE_SCHEDULE" \
+            --refresh-scope "$REFRESH_SCOPE" \
+            --domain "$DOMAIN"
 
       # saved even if a later step fails, so the next run continues from here instead of backfilling
+      - name: Stamp cache metadata
+        if: always() && steps.update.outcome != 'skipped'
+        env:
+          SLOT: ${{ needs.check.outputs.slot }}
+        run: python -m investdiy.common.routine_update write-cache-meta --slot "$SLOT" --source actions
+
       - name: Save data
         if: always() && steps.update.outcome != 'skipped'
         uses: actions/cache/save@v4
@@ -158,39 +179,20 @@ jobs:
       # fail the run when data stops advancing, since fetch errors are logged but do not fail the update
       - name: Check data dates
         run: |
-          python - <<'EOF'
-          import json, os, sys, urllib.request
-          from datetime import date
-          from investdiy.registry import discover
-          from investdiy.server import tools_payload
-          tools = discover(public_only=True)
-          new = {t["slug"]: t["asof"] for t in tools_payload(tools) if t["update"]}
-          # monthly tools set a longer limit in their TOOL dict (max_stale_days)
-          limit = {slug: int(meta.get("max_stale_days", os.environ["MAX_STALE_DAYS"])) for slug, (_, meta) in tools.items()}
-          try:
-              with urllib.request.urlopen(f"https://{os.environ['DOMAIN']}/api/tools.json", timeout=30) as r:
-                  live = {t["slug"]: t["asof"] for t in json.load(r)}
-          except Exception as exc:
-              print(f"::warning::cannot read the live site ({exc}); skipping the comparison")
-              live = {}
-          errors = []
-          summary = ["## Data freshness", "", "| Tool | Updated through | Live site | Maximum age (days) |", "|---|---|---|---|"]
-          for slug, asof in new.items():
-              summary.append(f"| {slug} | {asof or 'missing'} | {live.get(slug) or 'unknown'} | {limit[slug]} |")
-              print(f"{slug}: new {asof}, live {live.get(slug)}")
-              if not asof:
-                  errors.append(f"{slug} has no data")
-              elif live.get(slug) and asof < live[slug]:
-                  errors.append(f"{slug} is older than the live site ({asof} < {live[slug]})")
-              elif (date.today() - date.fromisoformat(asof)).days > limit[slug]:
-                  errors.append(f"{slug} has not advanced since {asof}")
-          if errors:
-              summary.extend(["", "Validation failed:", *[f"- {error}" for error in errors]])
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as report:
-              report.write("\n".join(summary) + "\n")
-          if errors:
-              sys.exit("; ".join(errors))
-          EOF
+          python -m investdiy.common.routine_update check-freshness \
+            --domain "$DOMAIN" \
+            --max-stale-days "$MAX_STALE_DAYS"
+
+      - name: Update fallback snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOT: ${{ needs.check.outputs.slot }}
+        run: |
+          python -m investdiy.common.routine_update snapshot-upload \
+            --group public \
+            --repo "$GITHUB_REPOSITORY" \
+            --slot "$SLOT" \
+            --source actions
 
       - name: Export
         run: python -m investdiy.export
@@ -202,9 +204,9 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: update
+    needs: [check, update]
     # spelled out: a skipped seed job would otherwise skip this job too
-    if: ${{ !cancelled() && needs.update.result == 'success' && (github.event_name == 'schedule' || inputs.publish) }}
+    if: ${{ !cancelled() && needs.check.outputs.should_run == 'true' && needs.update.result == 'success' && (github.event_name == 'schedule' || inputs.publish) }}
     runs-on: ubuntu-latest
     environment: Publish   # holds the surge secrets
     timeout-minutes: 15

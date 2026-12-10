@@ -204,21 +204,48 @@ cd investdiy/dist && python3 -m http.server           # preview
 
 ## Scheduled updates
 
-Only tools explicitly marked `visibility: public` enter the public export and publication workflow. Missing visibility defaults to local. ETF, China PBoC gold reserves, US macroeconomic data, the financial calendar, the global wafer fab tracker, the PE calculator and company-profit are public; global gold, copper, China lithium battery schedules and the SSE shipping tracker are local. Browser-only tools without an update command skip data refresh and freshness checks. The shipping tracker's [separate collection workflow](tools/global-track-container-freight.md#publication-times-and-scheduled-collection) runs at 09:37, 13:37, 15:37, 17:37 and 20:37 Beijing time, saves encrypted history, and does not publish pages to Surge.
+Only tools explicitly marked `visibility: public` enter the public export and publication workflow. Missing visibility defaults to local. ETF, China PBoC gold reserves, US macroeconomic data, the financial calendar, the global wafer fab tracker, the PE calculator and company-profit are public; global gold, copper, China lithium battery schedules and the SSE shipping tracker are local. Browser-only tools without an update command skip data refresh and freshness checks. The shipping tracker's [separate collection workflow](tools/global-track-container-freight.md#publication-times-and-scheduled-collection) saves encrypted history and never publishes pages to Surge.
 
-`.github/workflows/update.yml` runs tools due for refresh, checks every public tool's data dates and exports the site; `publish` then publishes that export to `invest-diy.surge.sh`. Only `publish` can read the surge secrets.
+### Local-first execution with GitHub Actions fallback
 
-- **ETF**: 23:47 Monday-Friday for preliminary units of day T, and 09:37 Tuesday-Saturday for final units published on T+1 (Beijing time). Weekday company-profit slots also catch up ETF data when its cached date lags the previous weekday (for example after delayed/dropped cron slots or when SZSE publishes Friday units on Monday morning).
-- **Gold**: 23:53 on the 7th of each month, retries on the 8th-10th only while the previous month's figures are missing, and an unconditional revision check on the 15th. These runs include weekends; ETF fetching is skipped on the gold schedule.
-- **Company profit**: 09:17 and 16:17 Monday–Friday (Beijing time) refresh all four metal quotes and FX, then publish. These slots do not refetch up-to-date ETF or PBoC gold with complete cached outputs; company-profit uses its cache on their slots. Its historical baseline bootstraps from a checksum-pinned public release asset, so CI needs no private research checkout.
-- **US macro**: 09:43 every day (Beijing time; `43 1 * * *` UTC) refreshes the headline and inflation variant series from FRED, BLS and BEA along with daily Cleveland Fed inflation nowcasts, then publishes. Other slots reuse cached output unless either CSV is missing. Each indicator retains its own observation month; the daily run captures both Cleveland Fed nowcast updates and newly published monthly releases.
-- **Financial calendar** runs daily at 08:33 Beijing time (`33 0 * * *` UTC). It collects US economic release and meeting dates and company earnings. Other slots reuse the two cached snapshots or rebuild them if either is missing or their update dates differ.
-- **Manual and bootstrap**: "Run workflow" defaults to refreshing all public data tools; choose `ashare-track-national-team-etf`, `company-profit`, `us-track-macro`, `financial-calendar` or `global-track-wafer-fab` as the refresh scope to refresh only the selected tool while reusing other tools’ valid cached outputs. Publication can be disabled independently. Missing data is rebuilt on any run, including after cache eviction. Otherwise, gold uses cached output on ETF runs.
+Routine updates for both `update.yml` (public tools + Surge) and `sse-update.yml` (encrypted shipping indices) run **local-first at the primary Beijing times**, with **GitHub Actions scheduled 60 minutes later as an automatic fallback**:
 
+1. **Local primary run** (`.venv/bin/python3 -m investdiy.common.routine_update run-local --group public|sse --slot <slot>`):
+   - Public slots absorb any newer fallback snapshot produced while the host was offline, run tools due for that slot (plus any tool missing outputs or lagging the live site), verify data freshness against `invest-diy.surge.sh/api/tools.json`, export and publish to Surge, upload a collaborator-only fallback snapshot (`public-data-snapshot` draft release, strictly `visibility: public` tools only), and record the slot's Beijing completion timestamp in the GitHub repository variable `LOCAL_UPDATE_STATE`.
+   - Shipping (`sse`) slots merge any newer Actions encrypted artifact via `sync`, run `collect`, upload an AES-256 GPG-encrypted fallback snapshot (`sse-history-snapshot` draft release), and — only when every source validates cleanly — record the slot in `LOCAL_SSE_UPDATE_STATE`.
+   - If any local step fails or the host is offline, no marker is written so GitHub Actions takes over 60 minutes later.
+2. **GitHub Actions fallback** (`.github/workflows/update.yml` and `.github/workflows/sse-update.yml`):
+   - A lightweight `check` job runs first. For `schedule` triggers, if `LOCAL_UPDATE_STATE` / `LOCAL_SSE_UPDATE_STATE` shows the matching slot completed locally within the last 4 hours, `update`/`publish` (or `collect`) are skipped. Manual `workflow_dispatch` runs always execute.
+   - When Actions runs as fallback, it compares its cached history against the collaborator-only draft release snapshot and restores whichever is newer, preventing 7-day Actions cache eviction and cross-slot `asof < live` regressions.
+
+### Pure-Linux local scheduler setup
+
+Schedule management is pure Linux (compatible with Linux servers/desktops and WSL2 without Windows dependencies). It uses `systemd --user` timers by default (with `Persistent=false` so missed slots while powered off are left to GitHub Actions) and falls back to `crontab` (`CRON_TZ=Asia/Shanghai`) when systemd is unavailable:
+
+```bash
+.venv/bin/python3 -m investdiy.common.local_scheduler install              # auto-detect systemd or cron
+.venv/bin/python3 -m investdiy.common.local_scheduler status               # inspect next trigger times
+.venv/bin/python3 -m investdiy.common.local_scheduler uninstall            # remove installed timers/crontab block
+.venv/bin/python3 -m investdiy.common.local_scheduler install --backend cron
+```
+
+Prerequisites on the local host: authenticated `gh` (`gh auth status`), logged-in Surge CLI (`npx --yes surge@0.44.5 whoami`), and `~/.local/share/invest-diy/sse-data-passphrase` for encrypted shipping snapshots. Optional environment variables (such as proxy settings or `SSE_COOKIE`) can be placed in `~/.local/share/invest-diy/env` (chmod `600`, outside git). On WSL2 without Windows Task Scheduler, `systemd --user` timers fire while the WSL instance is active; when WSL or the host is stopped, GitHub Actions automatically handles the delayed fallback runs.
+
+### Schedule slots (Beijing time)
+
+All slot definitions live in `investdiy/common/update_schedule.py` and are shared by the local scheduler and GitHub Actions:
+
+- **Financial calendar** (`calendar`): local **08:33** daily (Actions fallback **09:33**, `33 1 * * *` UTC). Collects US economic release/meeting dates and company earnings. Other slots reuse the cached pair or rebuild if missing or mismatched.
+- **Company profit** (`profit_am`, `profit_pm`): local **09:17** and **16:17** Monday–Friday (Actions fallback **10:17** and **17:17**, `17 2 * * 1-5` and `17 9 * * 1-5` UTC). Refreshes all four metal quotes and FX and catches up ETF if cached data lags the previous weekday. Historical baseline bootstraps from a checksum-pinned public release asset.
+- **ETF** (`etf_am`, `etf_pm`): local **09:37** Tuesday–Saturday for final units of T-1 and **23:47** Monday–Friday for preliminary units of day T (Actions fallback **10:37** Tue–Sat `37 2 * * 2-6` UTC and **00:47** Tue–Sat `47 16 * * 1-5` UTC).
+- **US macro** (`us_macro`): local **09:43** daily (Actions fallback **10:43**, `43 2 * * *` UTC). Refreshes FRED/BLS/BEA series and daily Cleveland Fed inflation nowcasts.
+- **PBoC gold** (`gold`): local **23:53** on the 7th–10th and 15th (Actions fallback **00:53** on the 8th–11th and 16th, `53 16 7-10,15 * *` UTC, evaluated against the logical prior Beijing day). Always runs on logical day 7 and revision day 15; retries on logical days 8–10 only while the prior month is missing.
+- **Shipping indices** (`sse_09`, `sse_13`, `sse_15`, `sse_17`, `sse_20`): local **09:37 / 13:37 / 15:37 / 17:37 / 20:37** daily (Actions fallback **10:37 / 14:37 / 16:37 / 18:37 / 21:37**, `37 2,6,8,10,13 * * *` UTC as five individual cron triggers).
+- **Manual and bootstrap**: "Run workflow" defaults to refreshing all public data tools; choose `ashare-track-national-team-etf`, `company-profit`, `us-track-macro`, `financial-calendar` or `global-track-wafer-fab` as the refresh scope to refresh only the selected tool while reusing other tools’ valid cached outputs. Publication can be disabled independently. Missing data is rebuilt on any run, including after cache eviction.
 
 - **Secrets**: create an environment named `Publish` under Settings → Environments and add two environment secrets: `SURGE_LOGIN` (the surge account email) and `SURGE_TOKEN` (printed by `npx --yes surge@0.44.5 token`).
-- **Data between runs**: `investdiy/*/data/` is kept in the Actions cache, not in git. The first run, or a run after the cache was evicted (7 days without a run), backfills from scratch and takes much longer. Local tools such as the freight tracker are not updated by this publication workflow. The freight tracker has a separate [SSE collection workflow](tools/global-track-container-freight.md#publication-times-and-scheduled-collection), with encrypted history artifacts and no publishing job. Local data folders still need independent backups.
-- **Seeding from local data**: to skip the backfill after cache eviction, pack **only public tools' verified complete raw + output data directories** (never `investdiy/*/data` as a wildcard, which would include `visibility: local` tools such as plaintext SSE shipping data, and never overwrite fresher Actions raw caches with stale local raw files), upload to a draft release (drafts are visible only to collaborators and create no tag), run the workflow by hand with "seed" checked, then delete the release:
+- **Data between runs**: `investdiy/*/data/` is never committed. Actions keeps `investdiy/*/data/` in the Actions cache and additionally synchronizes with the collaborator-only `public-data-snapshot` draft release (public tools only) so long streaks of local-only runs never cause a 7-day cache eviction or stale fallback. Shipping uses encrypted artifacts (`sse-history-encrypted`) and the encrypted `sse-history-snapshot` draft release. Local data folders still need independent backups.
+- **Seeding from local data**: to manually seed Actions after an emergency reset, pack **only public tools' verified complete raw + output data directories** (never `investdiy/*/data` as a wildcard, which would include `visibility: local` tools such as plaintext SSE shipping data, and never overwrite fresher Actions raw caches with stale local raw files), upload to a draft release (`seed-data`), run `update.yml` with "seed" checked, then delete the release:
 
   ```bash
   tar czf seed.tar.gz --exclude='*.tmp' \
@@ -231,6 +258,6 @@ Only tools explicitly marked `visibility: public` enter the public export and pu
   gh workflow run update.yml -f seed=true
   gh release delete seed-data --yes        # after the run has saved the cache
   ```
-- **Run summary**: the Actions summary lists every tool's updated date, live date and maximum allowed age. Reruns save a separate cache so a retry can retain newly fetched data.
-- **Safety checks**: the run does not publish if a tool's "data as of" date is older than the live site's, and fails when a tool's data has not advanced for more than 10 days (or the tool's `max_stale_days`, such as 45 for monthly data) (some legacy collectors log source failures without stopping; company-profit fails immediately if any quote or FX collection fails). GitHub emails the repository owner when a run fails.
-- **Inactivity**: GitHub disables scheduled workflows in public repositories after 60 days without commits; re-enable it from the Actions tab.
+- **Run summary**: the Actions summary records whether the gate ran or skipped (with the local completion timestamp) and lists every tool's updated date, live date and maximum allowed age.
+- **Safety checks**: neither local nor Actions publishes if a tool's "data as of" date is older than the live site's, and both fail when a tool's data has not advanced for more than 10 days (or the tool's `max_stale_days`, such as 45 for monthly data). GitHub emails the repository owner when a fallback run fails.
+- **Inactivity**: GitHub disables scheduled workflows in public repositories after 60 days without commits; re-enable them from the Actions tab.
