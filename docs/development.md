@@ -98,6 +98,7 @@ Current coverage:
 | `financial-calendar` | `public` | `update.yml` → `site` artifact (daily macro schedules and constituent earnings) | Yes |
 | `global-track-wafer-fab` | `public` | `update.yml` → `site` artifact (curated advanced-node wafer fab catalog) | Yes |
 | `pe-calculator` | `public` | Browser-only; no data update needed | Page only |
+| `option-payoff` | `public` | Browser-only; no data update needed | Page only |
 | `global-track-container-freight` | `local` | `sse-update.yml` → `sse-history-encrypted` artifact via the sync command | **No** (separate encrypted workflow only) |
 | `cn-track-battery-schedule` | `local` | Local update command (TD market estimates and reviewed CATL reports) | No |
 | `global-track-gold` | `local` | Local update command; no Actions coverage | No |
@@ -148,7 +149,7 @@ After attempting the Actions imports, run the `TOOL["update"]` command for each 
 .venv/bin/python3 -m investdiy.global_track_copper
 ```
 
-Skip tools without an update command (`pe-calculator`). Do not refetch Actions-covered tools (`ashare-track-national-team-etf`, `cn-track-pboc-gold`, `company-profit`, `us-track-macro`, `financial-calendar`, `global-track-container-freight`) merely because their imported data uses a different release cadence, unless the user explicitly asks to refresh them locally or local code/source changes require a local rebuild. Recheck the uncovered list whenever workflows or tools change.
+Skip tools without an update command (`pe-calculator` and `option-payoff`). Do not refetch Actions-covered tools (`ashare-track-national-team-etf`, `cn-track-pboc-gold`, `company-profit`, `us-track-macro`, `financial-calendar`, `global-track-container-freight`) merely because their imported data uses a different release cadence, unless the user explicitly asks to refresh them locally or local code/source changes require a local rebuild. Recheck the uncovered list whenever workflows or tools change.
 
 ### 3. Sync updates to GitHub
 
@@ -204,7 +205,7 @@ cd investdiy/dist && python3 -m http.server           # preview
 
 ## Scheduled updates
 
-Only tools explicitly marked `visibility: public` enter the public export and publication workflow. Missing visibility defaults to local. ETF, China PBoC gold reserves, US macroeconomic data, the financial calendar, the global wafer fab tracker, the PE calculator and company-profit are public; global gold, copper, China lithium battery schedules and the SSE shipping tracker are local. Browser-only tools without an update command skip data refresh and freshness checks. The shipping tracker's [separate collection workflow](tools/global-track-container-freight.md#publication-times-and-scheduled-collection) saves encrypted history and never publishes pages to Surge.
+Only tools explicitly marked `visibility: public` enter the public export and publication workflow. Missing visibility defaults to local. ETF, China PBoC gold reserves, US macroeconomic data, the financial calendar, the global wafer fab tracker, the PE calculator, the option portfolio calculator and company-profit are public; global gold, copper, China lithium battery schedules and the SSE shipping tracker are local. Browser-only tools without an update command skip data refresh and freshness checks. The shipping tracker's [separate collection workflow](tools/global-track-container-freight.md#publication-times-and-scheduled-collection) saves encrypted history and never publishes pages to Surge.
 
 ### Local-first execution with GitHub Actions fallback
 

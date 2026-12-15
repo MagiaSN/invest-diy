@@ -90,6 +90,19 @@ class VisibilityTests(unittest.TestCase):
 
 
 class ProjectVisibilityTests(unittest.TestCase):
+    def test_option_payoff_exports_without_market_data(self):
+        slug = 'option-payoff'
+        tools = registry.discover(public_only=True)
+        self.assertFalse(tools[slug][0].update)
+        with tempfile.TemporaryDirectory() as directory, patch.object(export, 'discover', return_value={
+                slug: tools[slug]}):
+            dist = Path(directory) / 'site'
+            self.assertEqual(export.build(dist), [slug])
+            catalog = json.loads((dist / 'api/tools.json').read_text())
+            self.assertEqual(catalog[0]['url'], '/option-payoff/')
+            for asset in ('index.html', 'style.css', 'app.js', 'model.js', 'strings.js'):
+                self.assertTrue((dist / slug / asset).is_file())
+
     def test_us_macro_is_public_and_exports_its_page(self):
         tools = registry.discover(public_only=True)
         self.assertEqual(tools['us-track-macro'][0].visibility, 'public')

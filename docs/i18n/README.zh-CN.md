@@ -14,6 +14,7 @@
 |---|---|---|
 | [金融大事日历](../tools/financial-calendar.md) | 公开工具 | 以每行一周的完整月历展示本月及之后三个月的标普 500、纳斯达克 100、恒生指数与沪深 300 成份公司财报，以及美国就业与通胀数据、美联储议息会议和英伟达与黄仁勋的国会与调查事件，提供美东与北京时间。 |
 | [PE 估值速算](../tools/pe-calculator.md) | 公开工具 | 分阶段设置利润增速与利润可分配比例，单独设置长期比例及股权风险溢价，比较不同无风险利率下的当前合理 PE。完全在浏览器计算，支持逐年明细和 CSV 导出。 |
+| [期权组合收益曲线](../tools/option-payoff.md) | 公开工具 | 逐腿输入行权价、权利金、隐含波动率和到期日，在浏览器中比较多个组合在不同价格和日期下的盈亏。 |
 | [公司业绩预测](../tools/company-profit.md) | 公开工具 | 支持紫金矿业、洛阳钼业和中国海洋石油的产量指引、价格与成本调整、敏感性分析和历史回测。洛阳钼业覆盖六种金属及磷肥。宁德时代按动力和储能电池的销量与单位毛利（元/Wh）测算归母净利润。 |
 | [A股国家队宽基ETF数据跟踪](../tools/ashare-track-national-team-etf.md) | 公开工具 | 用交易所每日公布的 ETF 份额，推算"国家队"（中央汇金、中证金融等）重仓宽基 ETF 的每日净申赎，识别进出场波段；由基金定期报告推出其减持的硬下界；并回测一个"每晚估计国家队仓位、次日跟上"的策略。 |
 | [中国央行黄金储备数据跟踪](../tools/cn-track-pboc-gold.md) | 公开工具 | 按月跟踪中国人民银行的官方黄金储备，数据从 1977 年起（近年取国家外汇管理局月度表，更早的历史取 IMF 数据），包括持有量（吨 / 盎司）、每月增持、连续增持月数与增持阶段，以及黄金储备的价值和占官方储备的比例。 |
@@ -64,7 +65,7 @@ invest-diy/
 
 - [架构](../architecture.md)：服务器、工具发现、前端组件、静态导出
 - [开发指南](../development.md)：环境、约定、新增工具、静态导出
-- 工具：[全球黄金数据跟踪](../tools/global-track-gold.md)、[A股国家队宽基ETF数据跟踪](../tools/ashare-track-national-team-etf.md)、[中国央行黄金储备数据跟踪](../tools/cn-track-pboc-gold.md)、[全球航运指数数据跟踪](../tools/global-track-container-freight.md)、[全球铜市场数据跟踪](../tools/global-track-copper.md)、[全球晶圆厂数据跟踪](../tools/global-track-wafer-fab.md)、[PE 估值速算](../tools/pe-calculator.md)、[公司业绩预测](../tools/company-profit.md)
+- 工具：[全球黄金数据跟踪](../tools/global-track-gold.md)、[A股国家队宽基ETF数据跟踪](../tools/ashare-track-national-team-etf.md)、[中国央行黄金储备数据跟踪](../tools/cn-track-pboc-gold.md)、[全球航运指数数据跟踪](../tools/global-track-container-freight.md)、[全球铜市场数据跟踪](../tools/global-track-copper.md)、[全球晶圆厂数据跟踪](../tools/global-track-wafer-fab.md)、[PE 估值速算](../tools/pe-calculator.md)、[期权组合收益曲线](../tools/option-payoff.md)、[公司业绩预测](../tools/company-profit.md)
 
 ## 参与贡献
 

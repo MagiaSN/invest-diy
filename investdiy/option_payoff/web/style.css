@@ -1,0 +1,89 @@
+[hidden] { display: none !important; }
+.page { gap: 16px; }
+button, input, select {
+  font: inherit;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 10px;
+  min-width: 0;
+}
+button, select, input[type="range"], input[type="checkbox"], summary { cursor: pointer; }
+button:hover:not(:disabled), select:hover, input:focus { border-color: var(--accent); }
+button:disabled, select:disabled { cursor: default; opacity: .5; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+button.primary:hover { filter: brightness(1.1); }
+input { accent-color: var(--accent); width: 100%; }
+input:invalid { border-color: var(--up); }
+input[type="number"] { appearance: textfield; }
+input::-webkit-inner-spin-button { appearance: none; }
+label, .date-box { display: flex; flex-direction: column; gap: 5px; color: var(--fg-muted); font-size: 12px; min-width: 0; }
+label input, label select { font-size: 14px; width: 100%; height: 36px; }
+#tabs { gap: 6px; }
+#tabs button { display: flex; align-items: center; gap: 8px; }
+#tabs button::before { content: ""; background: var(--series); border-radius: 50%; width: 9px; height: 9px; }
+#tabs [aria-pressed="true"] {
+  background: color-mix(in srgb, var(--series) 8%, var(--panel));
+  border-color: var(--series);
+  font-weight: 600;
+}
+#copy { color: var(--accent); }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: var(--gap); }
+.plot { justify-content: space-between; }
+#chart { height: 294px; touch-action: pan-y; }
+#chart svg { overflow: hidden; }
+#chart svg:hover { cursor: crosshair; }
+.stats { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.stats > div { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.stats strong { font-size: 19px; font-weight: 600; }
+.settings { gap: 14px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.date-box { border-top: 1px solid var(--line); padding-top: 12px; }
+.date-box button { padding: 0; border: none; color: var(--accent); }
+#date { font-size: 14px; }
+#days { margin: 4px 0 0; padding: 0; }
+.check { flex-direction: row; align-items: center; gap: 8px; color: var(--fg); font-size: 13px; cursor: pointer; }
+.check input { width: 15px; height: 15px; margin: 0; }
+.leg {
+  display: grid;
+  grid-template-columns: 1fr 1fr minmax(116px, 1.2fr) 1fr 1.2fr 1fr minmax(155px, 1.5fr) 1fr 1fr 36px;
+  gap: 10px;
+  align-items: end;
+}
+.leg + .leg { margin-top: 10px; }
+.leg + .leg label > span { position: absolute; clip-path: inset(50%); }
+.delete { font-size: 21px; padding: 0; height: 36px; color: var(--fg-muted); }
+.delete:hover:not(:disabled), #remove:hover { color: var(--up); border-color: var(--up); }
+summary { font-weight: 600; }
+details p, details a { font-size: 13px; line-height: 1.7; }
+details p { color: var(--fg-muted); }
+details a { display: block; }
+@media (max-width: 1100px) {
+  .leg { grid-template-columns: 1fr minmax(155px, 1.2fr) 1fr 1fr 1fr; }
+  .delete { justify-self: end; width: 36px; }
+  .leg + .leg label > span { position: static; clip-path: none; }
+  .leg + .leg { border-top: 1px solid var(--line); padding-top: 10px; }
+}
+@media (max-width: 850px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .topbar-right { display: none; }
+  .lang-toggle { margin-left: auto; }
+  .topbar-home { flex: none; }
+  .leg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .leg label:has([name="expiry"]) { grid-column: 1 / 3; grid-row: 4; margin-right: 46px; }
+  .delete { grid-row: 4; grid-column: 2; }
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { padding: 14px; }
+  .page { padding-top: 16px; gap: 12px; }
+  .page-title { font-size: 24px; }
+  .card-tools { gap: 6px; }
+  .card-tools button, .card-tools select { font-size: 13px; padding-inline: 8px; }
+  .stats { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .stats > div:last-child { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .stats strong { font-size: 16px; }
+  #chart { height: 245px; }
+}

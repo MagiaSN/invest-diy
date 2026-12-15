@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="title">期权组合收益曲线</title>
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <a class="topbar-home" href="/" data-i18n="common.home"></a>
+  <span class="topbar-sep">/</span>
+  <span class="topbar-title" data-i18n="title"></span>
+  <span class="topbar-right" data-i18n="local"></span>
+</div></header>
+<main class="page">
+  <div class="card-head">
+    <h1 class="page-title" data-i18n="title"></h1>
+    <div class="card-tools">
+      <div id="tabs" class="card-tools" role="group" data-i18n-aria-label="portfolios"></div>
+      <button id="copy" data-i18n="copy"></button>
+    </div>
+  </div>
+  <div class="workspace">
+    <section class="card plot">
+      <div class="card-head">
+        <div class="card-tools"><h2 data-i18n="chart"></h2><time id="chart-date" class="note"></time></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div id="error" class="stale" role="alert" hidden></div>
+      <div id="chart" class="chart" role="img" data-i18n-aria-label="chart"></div>
+      <div class="stats" aria-live="polite">
+        <div><span class="note" id="cash-label"></span><strong id="cash"></strong></div>
+        <div><span class="note" data-i18n="spotPnl"></span><strong id="spot-pnl"></strong></div>
+        <div><span class="note" data-i18n="roots"></span><strong id="roots"></strong></div>
+      </div>
+    </section>
+    <section class="card settings" id="settings">
+      <h2 data-i18n="settings"></h2>
+      <div class="fields">
+        <label><span data-i18n="spot"></span><input type="number" id="spot" min="0.00000001" step="any" value="100" required></label>
+        <label><span data-i18n="defaultIv"></span><input type="number" id="defaultIv" min="0" step="any" value="25" required></label>
+        <label><span data-i18n="rate"></span><input type="number" id="rate" min="-100" max="100" step="any" value="4.5" required></label>
+        <label><span data-i18n="yield"></span><input type="number" id="yield" min="-100" max="100" step="any" value="0" required></label>
+      </div>
+      <div class="date-box">
+        <label for="date" data-i18n="date"></label>
+        <input type="date" id="date" required>
+        <input type="range" id="days" min="0" data-i18n-aria-label="date">
+        <div class="card-head">
+          <button id="today" data-i18n="today"></button>
+          <button id="first"></button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="overlay" checked><span id="overlay-label"></span></label>
+      <p class="note" data-i18n="timing"></p>
+    </section>
+  </div>
+  <section class="card editor">
+    <div class="card-head">
+      <h2 id="legs-title"></h2>
+      <div class="card-tools">
+        <select id="example" data-i18n-aria-label="examples">
+          <option value="" data-i18n="examples" disabled selected></option>
+          <option value="call" data-i18n="longCall"></option>
+          <option value="bull" data-i18n="bull"></option>
+          <option value="bear" data-i18n="bear"></option>
+          <option value="straddle" data-i18n="straddle"></option>
+          <option value="condor" data-i18n="condor"></option>
+          <option value="calendar" data-i18n="calendar"></option>
+        </select>
+        <button id="remove" data-i18n="remove" hidden></button>
+        <button id="add" class="primary" data-i18n="add"></button>
+      </div>
+    </div>
+    <div id="portfolios"></div>
+    <p class="note" data-i18n="hint"></p>
+  </section>
+  <details class="card">
+    <summary data-i18n="method"></summary>
+    <p data-i18n="formula"></p>
+    <p data-i18n="scale"></p>
+    <p data-i18n="limits"></p>
+    <a href="https://www.kent.ac.uk/learning/documents/slas-documents/black-scholes-merton.pdf#page=29" target="_blank" rel="noopener noreferrer" data-i18n="source"></a>
+    <a href="https://business.columbia.edu/sites/default/files-efs/pubfiles/3979/broadie_recent_advances.pdf#page=4" target="_blank" rel="noopener noreferrer" data-i18n="treeSource"></a>
+  </details>
+</main>
+<template id="leg">
+  <div class="leg">
+    <label><span data-i18n="side"></span><select name="side"><option value="buy" data-i18n="buy"></option><option value="sell" data-i18n="sell"></option></select></label>
+    <label><span data-i18n="type"></span><select name="type"><option value="call" data-i18n="call"></option><option value="put" data-i18n="put"></option></select></label>
+    <label><span data-i18n="exercise"></span><select name="exercise"><option value="american" data-i18n="american"></option><option value="european" data-i18n="european"></option></select></label>
+    <label><span data-i18n="strike"></span><input name="strike" type="number" min="0.00000001" step="any" required></label>
+    <label><span data-i18n="premium"></span><input name="premium" type="number" min="0" step="any" required></label>
+    <label><span data-i18n="iv"></span><input name="iv" type="number" min="0" step="any"></label>
+    <label><span data-i18n="expiry"></span><input name="expiry" type="date" max="9999-12-31" required></label>
+    <label><span data-i18n="quantity"></span><input name="quantity" type="number" min="1" step="1" required></label>
+    <label><span data-i18n="multiplier"></span><input name="multiplier" type="number" min="0.00000001" step="any" required></label>
+    <button class="delete" data-i18n-title="delete" data-i18n-aria-label="delete">×</button>
+  </div>
+</template>
+<script src="/static/vendor/d3.v7.9.0.min.js"></script>
+<script src="/static/i18n.js"></script>
+<script src="/static/site.js"></script>
+<script src="/static/kit.js"></script>
+<script src="strings.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

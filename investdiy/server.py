@@ -29,6 +29,7 @@ WEB = TOOLS_DIR / "web"
 HOME_TOOLS = [
     "financial-calendar",
     "pe-calculator",
+    "option-payoff",
     "company-profit",
     "us-track-macro",
     "ashare-track-national-team-etf",
